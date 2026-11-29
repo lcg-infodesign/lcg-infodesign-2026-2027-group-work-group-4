@@ -1,3 +1,5 @@
+//--- 1. set up di variabili universali
+
 let csvPath = 'assets/wid_panel_2000_2024.csv';
 
 // i 6 continenti: nome nel csv, nome sotto il grafico (\n = vai a capo), colore scuro e colore chiaro
@@ -10,24 +12,23 @@ let continents = [
   { key: 'Oceania',       label: 'OCEANIA',        color: '#5B2A9A', light: '#F3DBFF' }
 ];
 
-let marginLeft = 74;   // spazio vuoto a sinistra del grafico
-let marginRight = 40;  // spazio vuoto a destra
-let marginTop = 16;    // spazio vuoto in alto
-let marginBottom = 74; // spazio vuoto in basso (ci stanno i nomi dei continenti)
-let topSpace = 90;     // spazio sopra la linea del 3M: ci stanno le etichette delle barre tagliate (es. "6M")
+let marginLeft = 74;   
+let marginRight = 40;  
+let marginTop = 16;    
+let marginBottom = 74; 
+let topSpace = 120;    // spazio sopra la linea del 3M: ci stanno le etichette delle barre tagliate (es. "6M")
 
-// DUE METRICHE, cambiabili con il bottone in alto (metric = 'usd' oppure 'times')
-//   usd   = reddito medio post-tax in dollari (la linea è l'income gap)
-//   times = moltiplicatore: il 50% più povero vale sempre 1x, l'1% più ricco è "quante volte" guadagna di più
-// ASSE A DUE TRATTI (per tutte e due): il primo tratto occupa il 76% dell'altezza, il secondo il resto (più compresso)
+// DUE METRICHE, cambiabili con il bottone in alto (metric = 'usd' oppure 'times'); la pagina parte con 'times'
+//  usd   = reddito medio post-tax in dollari (la linea è l'income gap)
+//  times = moltiplicatore: il 50% più povero vale sempre 1x, l'1% più ricco è "quante volte" guadagna di più
 // le linee oltre il massimo vengono tagliate e continuano tratteggiate, con il valore scritto sopra
-let metric = 'usd';
+let metric = 'times';
 
 let metricAxes = {
   usd: {
     min: 0,
-    split: 1000000,   // dove l'asse cambia scala
-    max: 3000000,     // massimo dell'asse
+    split: 1000000, // dove l'asse cambia scala
+    max: 3000000,  // massimo dell'asse
     lowerShare: 0.76, // quanta altezza occupa il primo tratto (0 -> 1M)
     fineStart: 1200000, fineStep: 200000, fineSkip: 2000000, // linee sottili tra 1M e 3M (il 2M ha già la sua)
     ticks: [ // numeri scritti sull'asse (v = valore, label = testo)
@@ -47,7 +48,7 @@ let metricAxes = {
     split: 100,
     max: 200,
     lowerShare: 0.76,
-    fineStart: 120, fineStep: 20, fineSkip: 150,             // linee sottili tra 100x e 200x (il 150x ha già la sua)
+    fineStart: 125, fineStep: 50, fineSkip: 150, // linee sottili a 125x e 175x, a metà tra 100x, 150x e 200x (il 150x ha già la sua)
     ticks: [
       { v: 1,   label: '1x' },
       { v: 20,  label: '20x' },
@@ -61,89 +62,105 @@ let metricAxes = {
     legend: ['BOTTOM 50% (1x)', 'TOP 1%', 'MULTIPLIER']
   }
 };
-let currentAxis = metricAxes.usd; // l'asse della metrica scelta
+let currentAxis = metricAxes.times; // l'asse della metrica scelta (deve essere quello di metric)
 
 // dati
-let years = [];       // tutti gli anni del csv, in ordine
-let countries = [];   // tutti i paesi (ogni paese è una scatola: vedi readData)
-let yearIndex = 0;    // posizione dell'anno scelto dentro "years"
+let years = [];  // tutti gli anni del csv, in ordine
+let countries = [];  // tutti i paesi (ogni paese è una scatola: vedi readData)
+let yearIndex = 0; // posizione dell'anno scelto dentro "years"
 
-// valori animati, uno per paese: si avvicinano un po' alla volta a quelli veri
-// ogni valore è una "share" (0 = base dell'asse, 1 = cima): così cambiando metrica i pallini scivolano
-// da una scala all'altra senza salti, anche se i numeri (dollari / moltiplicatori) sono molto diversi
+// valori animati, uno per paese
+// ogni valore è una "share" (0 = base dell'asse, 1 = cima): così cambiando metrica i pallini scivolano--
+// --da una scala all'altra senza salti, anche se i numeri (dollari / moltiplicatori) sono molto diversi
 let poorBall = [];    // 50% più povero (estremo basso)
-let richBall = [];    // 1% più ricco (estremo alto)
+let richBall = [];  // 1% più ricco (estremo alto)
 
 // posizioni x
-let lineX = [];       // x della linea di ogni paese
-let labelX = [];      // x del nome di ogni continente
-let space = 6;        // larghezza dello spazio di un paese
+let lineX = [] // x della linea di ogni paese
+let labelX = []; // x del nome di ogni continente
+let space = 6; // larghezza dello spazio di un paese
 
 // interazione
 let hoverCountry = -1; // paese sotto il mouse (-1 = nessuno)
 let searchText = '';   // testo scritto nella ricerca (in minuscolo)
 
-// pezzi della pagina html
+// pezzi della pagina html (ora sono p5.Element, trovati con select())
+// se serve l'elemento html "vero" si usa .elt (es. searchInput.elt)
 let tooltip, searchBox, searchInput, searchButton, yearBar, scrollBox, usdButton, timesButton;
+let infoButton, infoPanel, infoClose, exploreButton; // bottone "i", riquadro introduttivo, il suo "Close" e il bottone EXPLORE
 
-// 2. SETUP E LETTURA DEI DATI
-
+// --- 2. SETUP E LETTURA DEI DATI ---
 // "async" + "await": setup aspetta che il csv sia caricato
 async function setup() {
   noCanvas(); // il canvas lo creiamo quando i dati sono pronti
 
   // prende gli elementi html che ci servono
-  tooltip = document.getElementById('tooltip');
-  searchBox = document.getElementById('searchBox');
-  searchInput = document.getElementById('searchInput');
-  searchButton = document.getElementById('searchButton');
-  yearBar = document.getElementById('yearBar');
-  scrollBox = document.getElementById('scrollBox');
-  usdButton = document.getElementById('usdButton');
-  timesButton = document.getElementById('timesButton');
+  // select('#nome') al posto di document.getElementById('nome'): restituisce null se l'elemento non c'è
+  tooltip = select('#tooltip');
+  searchBox = select('#searchBox');
+  searchInput = select('#searchInput');
+  searchButton = select('#searchButton');
+  yearBar = select('#yearBar');
+  scrollBox = select('#scrollBox');
+  usdButton = select('#usdButton');
+  timesButton = select('#timesButton');
+  infoButton = select('.info-button');
+  infoPanel = select('#infoBox');
+  infoClose = select('#infoClose');
+  exploreButton = select('.explore-button');
+
+  // .mouseClicked(funzione) al posto degli onclick scritti in index.html (scatta al click, come l'onclick di prima)
+  // .hide() e .show() al posto di style.display = 'none' / 'block'
+  infoButton.mouseClicked(function () { infoPanel.addClass('open'); infoButton.hide(); });
+  infoClose.mouseClicked(function () { infoPanel.removeClass('open'); infoButton.show(); });
+  exploreButton.mouseClicked(enterSite);
 
   let lines = await loadStrings(csvPath);
   readData(lines);
 
-  createCanvas(scrollBox.clientWidth, scrollBox.clientHeight).parent('chartBox');
+  // scrollBox.width e scrollBox.height sono le misure p5 della scatola (come clientWidth/clientHeight, perché #scrollBox non ha bordi)
+  createCanvas(scrollBox.width, scrollBox.height).parent('chartBox');
   placeLines();
   drawYearBar();
   applyMode();
 
   // i due bottoni in alto a sinistra: scelgono la metrica del grafico
-  if (usdButton) usdButton.onclick = function () { setMetric('usd'); };
-  if (timesButton) timesButton.onclick = function () { setMetric('times'); };
+  // .mousePressed(funzione) al posto di .onclick = funzione (scatta quando premi, non quando rilasci)
+  if (usdButton) usdButton.mousePressed(function () { setMetric('usd'); });
+  if (timesButton) timesButton.mousePressed(function () { setMetric('times'); });
 
   // bottone lente: apre o chiude la ricerca
-  searchButton.onclick = function () {
-    if (searchBox.classList.contains('open')) {
-      searchInput.value = '';
+  searchButton.mousePressed(function () {
+    if (searchBox.hasClass('open')) {
+      searchInput.value('');
       searchText = '';
-      searchBox.classList.remove('open');
+      searchBox.removeClass('open');
     } else {
-      searchBox.classList.add('open');
-      searchInput.focus();
+      searchBox.addClass('open');
+      searchInput.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
     }
-  };
+  });
 
   // ogni volta che scrivi nella ricerca, salviamo il testo
-  searchInput.oninput = function () {
-    searchText = searchInput.value.trim().toLowerCase();
-  };
+  searchInput.input(function () { 
+    searchText = searchInput.value().trim().toLowerCase(); // trim() di p5 non esiste in p5 v2, e toLowerCase non ha equivalenti
+  });
 }
 
 // quando la finestra cambia dimensione, il grafico si adatta
 function windowResized() {
   if (countries.length == 0) return;
-  resizeCanvas(scrollBox.clientWidth, scrollBox.clientHeight);
+  scrollBox = select('#scrollBox'); // width e height di p5 sono la misura del momento della select(): si riseleziona per averle aggiornate
+  resizeCanvas(scrollBox.width, scrollBox.height);
   lineX = [];
   labelX = [];
   placeLines();
 }
 
 // il csv usa la virgola per i decimali (0,1886): la trasformiamo in punto e poi in numero
+// str() e float() di p5 al posto di String() e parseFloat()
 function toNumber(text) {
-  return parseFloat(String(text).replace(',', '.'));
+  return float(str(text).replace(',', '.'));
 }
 
 // da nome del continente ('Asia') a numero (1)
@@ -155,8 +172,8 @@ function continentNumber(name) {
 
 // legge il csv e crea la lista "countries"
 function readData(lines) {
-  let header = lines[0].split(';'); // nomi delle colonne
-  let byCode = {};                  // scheda di ogni paese, trovata con il suo codice (per esempio "IT")
+  let header = lines[0].split(';'); // nomi delle colonne (split() di p5 non esiste in p5 v2: si usa .split di javascript)
+  let byCode = {};   // scheda di ogni paese, trovata con il suo codice (per esempio "IT")
 
   for (let n = 1; n < lines.length; n++) { // si parte da 1: la riga 0 è l'intestazione
     if (lines[n] == '') continue;
@@ -170,7 +187,7 @@ function readData(lines) {
     }
 
     // aggiunge l'anno alla lista solo se non c'è già
-    let year = parseFloat(row.year);
+    let year = float(row.year);
     if (years.includes(year) == false) years.push(year);
 
     // la prima volta che vediamo un paese, creiamo la sua scheda
@@ -188,6 +205,7 @@ function readData(lines) {
     byCode[row.iso2].rich[year] = toNumber(row.avg_posttax_usd_top1);
   }
 
+  // sort() e localeCompare() restano quelli di javascript: in p5 v2 sort() non esiste più
   years.sort(function (a, b) { return a - b; }); // dal più piccolo al più grande
 
   // mette le schede in una lista, ordinata prima per continente e poi per nome
@@ -260,6 +278,57 @@ function hasData(i) {
   return getPoor(i) > 0 && getRich(i) > 0;
 }
 
+// l'1% del paese i è oltre il massimo dell'asse? si guarda il valore arrotondato come viene scritto:
+// 200, 4x diventa "200x", quindi resta un pallino sulla linea del 200x e non viene tagliato
+// (in dollari il valore si scrive in milioni con un decimale: 3.020.000 diventa "3M")
+function isCut(i) {
+  let v = richValue(i);
+  if (metric == 'times') return round(v) > currentAxis.max;
+  return round(v / 100000) * 100000 > currentAxis.max;
+}
+
+// altezza delle linee tagliate: se due numeri scritti sopra si coprirebbero, quello più grande sta più in alto
+// (0 = livello più basso). si guarda la larghezza vera del testo, quindi "10.7M" ha bisogno di più spazio di "6M"
+let cutLevel = [];
+let cutStep = 12;        // quanto sale ogni livello (pixel)
+let cutPadding = 6;      // aria tra due numeri vicini (pixel)
+
+function updateCutLevels() {
+  cutLevel = [];
+
+  // le linee tagliate, dal numero più piccolo al più grande
+  let cut = [];
+  for (let i = 0; i < countries.length; i++) {
+    if (hasData(i) && isCut(i)) cut.push(i);
+  }
+  cut.sort(function (a, b) { return richValue(a) - richValue(b); });
+
+  // quanti livelli ci stanno: dalla linea del massimo (meno 30px di trattino) fino sotto la legenda (che finisce a circa 40px dall'alto)
+  // se servono più livelli di questi i numeri più alti si sovrappongono: in quel caso aumenta topSpace
+  let cutMaxLevel = floor(((marginTop + topSpace) - 30 - 40 - 11) / cutStep);
+
+  push(); // stesso carattere e grandezza che usa drawCutLabel, per misurare bene
+  textFont('Geist Mono');
+  textSize(11);
+
+  // ogni numero sale sopra a tutti i numeri più piccoli che toccherebbe (stessa zona in orizzontale)
+  let placed = [];
+  for (let k = 0; k < cut.length; k++) {
+    let i = cut[k];
+    let half = (textWidth(formatCut(richValue(i))) + cutPadding) / 2;
+    let left = lineX[i] - half;
+    let right = lineX[i] + half;
+
+    let level = 0;
+    for (let p = 0; p < placed.length; p++) {
+      if (left < placed[p].right && right > placed[p].left) level = max(level, placed[p].level + 1);
+    }
+    placed.push({ left: left, right: right, level: level });
+    cutLevel[i] = min(level, cutMaxLevel);
+  }
+  pop();
+}
+
 // il paese i è evidenziato? (mouse sopra, oppure il nome contiene il testo cercato)
 function isHighlighted(i) {
   if (i == hoverCountry) return true;
@@ -289,19 +358,21 @@ function yPosition(value) {
 }
 
 // numero con il punto delle migliaia: 1419388 diventa "1.419.388"
+// nfc() di p5 mette le virgole (1,419,388), poi le cambiamo in punti
 function formatFull(n) {
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return nfc(round(n)).replace(/,/g, '.');
 }
 
 // versione corta per le linee tagliate: 6000000 diventa "6M", 3600000 diventa "3.6M"
+// nf(numero, cifre prima della virgola, cifre dopo) al posto di toFixed
 function formatShort(v) {
-  return (v / 1000000).toFixed(1).replace('.0', '') + 'M';
+  return nf(v / 1000000, 0, 1).replace('.0', '') + 'M';
 }
 
 // moltiplicatore scritto bene: 4.8 resta "4.8x", 46.09 diventa "46x"
 function formatTimes(n) {
-  if (n < 10) return n.toFixed(1) + 'x';
-  return Math.round(n) + 'x';
+  if (n < 10) return nf(n, 0, 1) + 'x';
+  return round(n) + 'x';
 }
 
 // valore di una linea tagliata, scritto nella metrica scelta
@@ -316,16 +387,36 @@ function setMetric(name) {
   applyMode();
 }
 
+// accende o spegne la classe 'active' di un bottone (addClass / removeClass al posto di classList.toggle)
+function setActive(button, on) {
+  if (button == null) return;
+  if (on) button.addClass('active');
+  else button.removeClass('active');
+}
+
 // applica la metrica scelta: asse e bottone attivo (quello scelto ha i colori invertiti)
 function applyMode() {
   currentAxis = metricAxes[metric];
-  if (usdButton) usdButton.classList.toggle('active', metric == 'usd');
-  if (timesButton) timesButton.classList.toggle('active', metric == 'times');
+  setActive(usdButton, metric == 'usd');
+  setActive(timesButton, metric == 'times');
 }
 
-// c'è una finestra aperta (METHODOLOGY o TEAM)?
+// c'è una finestra aperta (intro, METHODOLOGY o TEAM)?
+// select() accetta qualsiasi selettore css, anche 'dialog[open]'
 function dialogIsOpen() {
-  return document.querySelector('dialog[open]') != null;
+  return select('dialog[open]') != null || introIsOpen();
+}
+
+// l'intro (sfondo sfocato con EXPLORE) è ancora aperta?
+// si chiude quando <html> prende la classe 'intro-seen' (la mette enterSite, o lo script nell'head di index.html)
+function introIsOpen() {
+  return select('html').hasClass('intro-seen') == false;
+}
+
+// bottone EXPLORE dell'intro (collegata al bottone con mouseClicked in setup): chiude l'intro (sfuma, vedi style.css)
+// non si salva nulla: a ogni refresh l'intro riparte; quando torni dai paesi la salta lo script nell'head di index.html
+function enterSite() {
+  select('html').addClass('intro-seen');
 }
 
 
@@ -334,7 +425,7 @@ function dialogIsOpen() {
 // click su una linea: apre la pagina di dettaglio del paese, passando codice (c) e anno (y)
 function mouseClicked() {
   if (hoverCountry < 0) return; // nessuna linea sotto il mouse
-  location.href = 'country.html?c=' + countries[hoverCountry].iso + '&y=' + years[yearIndex];
+  location.href = 'country.html?c=' + countries[hoverCountry].iso + '&y=' + years[yearIndex]; // (location.href resta JS tradizionale, p5 non ha un comando per cambiare pagina)
 }
 
 // quale paese è sotto il mouse? (-1 = nessuno)
@@ -356,6 +447,7 @@ function findCountryUnderMouse() {
 
   // controlla anche l'altezza: dalla cima della linea (con un po' di margine) al pallino in basso
   let top = yFromShare(richBall[closest]) - 18;
+  if (isCut(closest)) top -= cutLevel[closest] * cutStep; // le linee tagliate più alte arrivano più su
   let bottom = yFromShare(poorBall[closest]) + 8;
   if (mouseY >= top && mouseY <= bottom) return closest;
 
@@ -365,7 +457,7 @@ function findCountryUnderMouse() {
 // mostra il riquadro con i dati del paese sotto il mouse
 function updateTooltip() {
   if (hoverCountry < 0) {
-    tooltip.classList.remove('visible');
+    tooltip.removeClass('visible');
     return;
   }
 
@@ -378,25 +470,28 @@ function updateTooltip() {
   } else {
     html += '<div class="tt-row tt-gap">Income gap:<b>' + formatFull(getDiff(hoverCountry)) + ' USD</b></div>';
   }
-  tooltip.innerHTML = html;
-  tooltip.classList.add('visible'); // prima lo accendiamo, così possiamo misurarlo
+  tooltip.html(html);           // .html(testo) al posto di .innerHTML = testo
+  tooltip.addClass('visible'); // prima lo accendiamo, così possiamo misurarlo
 
   // posizione: a metà della linea, di fianco ad essa
   let i = hoverCountry;
-  let rect = scrollBox.getBoundingClientRect(); // il canvas non parte da 0,0 della pagina
+  let rect = scrollBox.elt.getBoundingClientRect(); // il canvas non parte da 0,0 della pagina (p5 non ha un equivalente)
   let barX = rect.left + lineX[i];
   let midY = rect.top + (yFromShare(richBall[i]) + yFromShare(poorBall[i])) / 2;
 
-  let w = tooltip.offsetWidth;
-  let h = tooltip.offsetHeight;
+  // size() senza numeri restituisce larghezza e altezza attuali dell'elemento
+  let box = tooltip.size();
+  let w = box.width;
+  let h = box.height;
 
   // preferisce stare a destra della linea; se non ci sta va a sinistra
   let x = barX + 16;
   if (x + w > windowWidth - 10) x = max(10, barX - w - 16);
   let y = constrain(midY - h / 2, 10, windowHeight - h - 10);
 
-  tooltip.style.left = x + 'px';
-  tooltip.style.top = y + 'px';
+  // position(x, y, 'fixed') al posto di style.left / style.top
+  // 'fixed' serve perché x e y sono misurate sulla finestra (senza, p5 userebbe 'absolute')
+  tooltip.position(x, y, 'fixed');
 }
 
 // draw ripete questo codice di continuo (circa 60 volte al secondo)
@@ -405,6 +500,7 @@ function draw() {
 
   background('#FFFCF2');
   moveBalls();
+  updateCutLevels(); // a che altezza sta ogni linea tagliata (prima del mouse: l'area sensibile dipende da qui)
   hoverCountry = findCountryUnderMouse();
   updateTooltip();
 
@@ -425,6 +521,14 @@ function draw() {
   }
   for (let i = 0; i < countries.length; i++) {
     if (hasData(i) && isHighlighted(i)) drawCountry(i);
+  }
+
+  // numeri delle linee tagliate, sopra a tutto
+  for (let i = 0; i < countries.length; i++) {
+    if (hasData(i) && isCut(i) && isHighlighted(i) == false) drawCutLabel(i);
+  }
+  for (let i = 0; i < countries.length; i++) {
+    if (hasData(i) && isCut(i) && isHighlighted(i)) drawCutLabel(i);
   }
 
   drawContinentNames();
@@ -506,7 +610,7 @@ function drawCountry(i) {
   strokeWeight(lineWeight);
   line(x, poorY, x, richY);
 
-  if (richValue(i) <= currentAxis.max) {
+  if (isCut(i) == false) {
     // estremo alto: cerchio vuoto, riempito con il colore chiaro del continente
     strokeWeight(1.5);
     let lightColor = continents[countries[i].continent].light;
@@ -514,25 +618,37 @@ function drawCountry(i) {
     else fill(lightColor);
     circle(x, richY, marker + 1);
   } else {
-    // l'1% è oltre il massimo: la linea continua tratteggiata e il suo valore è scritto sopra
+    // l'1% è oltre il massimo: la linea continua tratteggiata (il valore lo scrive drawCutLabel, dopo tutti i paesi)
+    // (drawingContext è il canvas "grezzo" del browser: p5 non ha un comando per il tratteggio)
     strokeWeight(lineWeight);
     noFill();
     drawingContext.setLineDash([3, 3]); // tratteggio
-    line(x, richY, x, richY - 26);
+    line(x, richY, x, richY - 26 - cutLevel[i] * cutStep);
     drawingContext.setLineDash([]);     // torna alla linea piena
-
-    noStroke();
-    if (faded) fill('#8B887340');
-    else fill('#8B8873');
-    textSize(11);
-    textAlign(CENTER, BOTTOM);
-    text(formatCut(richValue(i)), x, richY - 30);
   }
 
   // estremo basso: pallino pieno, disegnato per ultimo così sta sopra la linea
   noStroke();
   fill(colorText);
   circle(x, poorY, marker + 1);
+}
+
+// valore di una linea tagliata, scritto sopra la sua linea tratteggiata
+// si scrive dopo tutti i paesi, e con un contorno color sfondo, così una linea più alta lì accanto non passa sopra al numero
+function drawCutLabel(i) {
+  let faded = (hoverCountry >= 0 || searchText != '') && isHighlighted(i) == false;
+  let x = lineX[i];
+  let y = yFromShare(richBall[i]) - 30 - cutLevel[i] * cutStep;
+
+  stroke('#FFFCF2');
+  strokeWeight(4);
+  strokeJoin(ROUND);
+  if (faded) fill('#8B887340');
+  else fill('#8B8873');
+  textSize(11);
+  textAlign(CENTER, BOTTOM);
+  text(formatCut(richValue(i)), x, y);
+  strokeJoin(MITER); // torna al valore di prima
 }
 
 // legenda in alto a destra: pallino = 50% più povero, cerchio vuoto = 1% più ricco, linea = income gap
@@ -588,41 +704,63 @@ function drawContinentNames() {
 // 6. BARRA DEGLI ANNI E TASTIERA
 // ---------------------------------------------------------------------------
 
-// scrive in html 7 posti: 3 anni prima, quello scelto al centro, 3 anni dopo
+// gli elementi p5 che drawYearBar ha creato l'ultima volta (si tolgono prima di ridisegnare)
+let yearItems = [];
+let yearBarBusy = false; // true mentre la barra si sta ridisegnando
+
+// mette l'elemento dentro "parentElement" e se lo ricorda, così al prossimo disegno si può togliere
+function placeInYearBar(element, parentElement) {
+  element.parent(parentElement); // .parent(elemento) al posto di appendChild
+  yearItems.push(element);
+  return element;
+}
+
+// disegna 7 posti: 3 anni prima, quello scelto al centro, 3 anni dopo
+// createButton / createDiv / createSpan, .addClass e .mouseClicked al posto dell'html scritto a mano con gli onclick
+// (.mouseClicked scatta al click, come l'onclick di prima: serve per il numero dell'anno, che apre una casella con il focus)
 function drawYearBar() {
-  let html = '';
+  // togliere la casella dell'anno può far scattare il suo onblur, che richiama questa funzione: la seconda chiamata si ferma qui
+  if (yearBarBusy) return;
+  yearBarBusy = true;
+
+  for (let item of yearItems) item.remove(); // remove() toglie l'elemento dalla pagina e dalla memoria di p5
+  yearItems = [];
 
   // le due frecce disegnate in SVG (al posto del testo < e >)
-  let arrowLeft = '<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 8H2M8 1L1 8l7 7"/></svg>';
-  let arrowRight = '<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 8H22M16 1l7 7-7 7"/></svg>';
+  let arrowLeft = '<svg width=\"24\" height=\"16\" viewBox=\"0 0 24 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 8H2M8 1L1 8l7 7\"/></svg>';
+  let arrowRight = '<svg width=\"24\" height=\"16\" viewBox=\"0 0 24 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M1 8H22M16 1l7 7-7 7\"/></svg>';
 
   for (let offset = -3; offset <= 3; offset++) {
     let pos = yearIndex + offset; // posizione dell'anno di questo posto
 
     if (pos < 0 || pos >= years.length) {
       // non esiste un anno qui: posto vuoto
-      html += '<span class="year-button empty"></span>';
+      placeInYearBar(createSpan('').addClass('year-button empty'), yearBar);
 
     } else if (offset != 0) {
       // anno normale: un bottone
-      html += '<button class="year-button" onclick="changeYear(' + pos + ')">' + years[pos] + '</button>';
+      let button = placeInYearBar(createButton(str(years[pos])).addClass('year-button'), yearBar);
+      button.mouseClicked(function () { changeYear(pos); });
 
     } else {
       // anno scelto: numero grande con le due frecce (spente al primo e all'ultimo anno)
-      let leftOff = '';
-      if (pos == 0) leftOff = ' disabled';
-      let rightOff = '';
-      if (pos == years.length - 1) rightOff = ' disabled';
+      let current = placeInYearBar(createDiv('').addClass('current-year'), yearBar);
 
-      html += '<div class="current-year">';
-      html += '<button class="year-arrow" onclick="changeYear(' + (pos - 1) + ')"' + leftOff + '>' + arrowLeft + '</button>';
-      html += '<div class="year-number">' + years[pos] + '</div>';
-      html += '<button class="year-arrow" onclick="changeYear(' + (pos + 1) + ')"' + rightOff + '>' + arrowRight + '</button>';
-      html += '</div>';
+      let left = placeInYearBar(createButton('').addClass('year-arrow').html(arrowLeft), current);
+      if (pos == 0) left.attribute('disabled', ''); // attribute(nome, valore) al posto di setAttribute
+      left.mouseClicked(function () { changeYear(pos - 1); });
+
+      let number = placeInYearBar(createDiv(str(years[pos])).addClass('year-number'), current);
+      number.attribute('title', 'Click to type a year');
+      number.mouseClicked(editYear);
+
+      let right = placeInYearBar(createButton('').addClass('year-arrow').html(arrowRight), current);
+      if (pos == years.length - 1) right.attribute('disabled', '');
+      right.mouseClicked(function () { changeYear(pos + 1); });
     }
   }
 
-  yearBar.innerHTML = html;
+  yearBarBusy = false;
 }
 
 // cambia anno (chiamata dai bottoni e dalle frecce della tastiera)
@@ -633,9 +771,35 @@ function changeYear(newIndex) {
   drawYearBar();
 }
 
-// frecce della tastiera (non se c'è una finestra aperta o se stai scrivendo nella ricerca)
+// click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
+function editYear() {
+  if (select('#yearInput') != null) return; // la casella è già aperta
+  // onkeydown e onblur scrivono direttamente nell'html: p5 non ha comandi per i tasti e per l'uscita dal focus di una casella
+  select('.year-number').html('<input id="yearInput" class="year-input" maxlength="4" inputmode="numeric" placeholder="' + years[yearIndex] + '" onkeydown="yearInputKey(event)" onblur="drawYearBar()">');
+  select('#yearInput').elt.focus(); // p5 non ha focus(): serve l'elemento html vero
+}
+
+// tasti premuti dentro la casella dell'anno
+function yearInputKey(event) {
+  if (event.key == 'Escape') drawYearBar(); // annulla: torna al numero
+  if (event.key != 'Enter') return;
+
+  let typed = select('#yearInput').value().trim(); // value() di p5 al posto di event.target.value; trim() di p5 non esiste in p5 v2
+  let found = years.indexOf(int(typed)); // -1 se l'anno non c'è (per esempio 1999)
+  if (isYearText(typed) && found >= 0) changeYear(found);
+  else drawYearBar(); // anno non valido: torna al numero
+}
+
+// true se il testo è un numero intero scritto bene, per esempio "2015"
+// int() di p5 legge il numero, str() lo riscrive: se il testo torna uguale era fatto solo di cifre ("2015abc" no, "" no)
+function isYearText(text) {
+  return str(int(text)) == text;
+}
+
+// frecce della tastiera (non se c'è una finestra aperta o se stai scrivendo nella ricerca o nella casella dell'anno)
+// document.activeElement è l'elemento html "vero", quindi si confronta con searchInput.elt
 function keyPressed() {
-  if (dialogIsOpen() || document.activeElement == searchInput) return;
+  if (dialogIsOpen() || document.activeElement == searchInput.elt || select('#yearInput') != null) return;
   if (key == 'ArrowLeft') changeYear(yearIndex - 1);
   if (key == 'ArrowRight') changeYear(yearIndex + 1);
 }

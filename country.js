@@ -1,4 +1,4 @@
-// 1. VARIABILI
+// 1. set up e variabili universali 
 
 let csvPath = 'assets/wid_panel_2000_2024.csv';
 
@@ -28,8 +28,8 @@ let shareKeys = ['share_posttax_bottom50', 'share_posttax_middle40', 'share_post
 // shareIndex = posizione del gruppo nella lista che restituisce pieShares()
 let legendGroups = [
   { name: 'top 1%',     shareIndex: 3 },
-  { name: '9%',         shareIndex: 2 },
-  { name: '40%',        shareIndex: 1 },
+  { name: 'top 9%',     shareIndex: 2 },
+  { name: 'middle 40%', shareIndex: 1 },
   { name: 'bottom 50%', shareIndex: 0 }
 ];
 
@@ -46,8 +46,9 @@ let padTop = 55;       // spazio tra la cima delle linee verticali e la prima ba
 let padBottom = 55;    // spazio tra l'ultima barra e la linea in fondo
 let shadowX = 4;       // ombra delle barre: verso destra
 let shadowY = 4;       // ombra delle barre: verso il basso
-let panelGap = 28;     // spazio minimo tra il fondo del riquadro GDP SHARE e la linea degli anni
-let overallWeight = 3; // spessore della linea dell'income medio
+let panelGap = 36;     // spazio tra il riquadro GDP SHARE e le due linee (sopra: l'header, sotto: la linea degli anni)
+let overallWeight = 2; // spessore della linea dell'income medio (era 3)
+let overallAlpha = 100; // trasparenza della linea dell'income medio, da 0 (invisibile) a 255 (piena)
 
 // dati del paese
 let iso;               // codice del paese (per esempio "IT")
@@ -72,93 +73,99 @@ let startY = 0;        // y della prima barra
 let chartTop = 0;      // y della cima delle linee verticali
 let chartBottom = 0;   // y della linea in fondo
 
-// pezzi della pagina html
-let yearBar, scrollBox;
+// pezzi della pagina html (sono p5.Element, trovati con select())
+// se serve l'elemento html "vero" si usa .elt (es. scrollBox.elt)
+let yearBar, scrollBox, countryTitle;
 let subtitleBox;       // il testo "Average income overall: ..."
-let subtitleWidth = 200;
 let subtitleLeft = 0;  // posizione a riposo del testo (x)
 let subtitleGap = 0;   // distanza a riposo tra il testo e la cima del grafico
 let chartLeft = 0;     // x del grafico sulla pagina
 let lastSubtitle = ''; // ultimo testo scritto (per riscrivere solo se cambia)
 
-// riquadro GDP SHARE
-let panel, pieBox, panelCaption, panelInfo;
-let legendTexts = [];
+// riquadro GDP SHARE (la struttura sta in country.html, qui lo troviamo e lo riempiamo)
+let panel, panelHead, panelInfo, panelInfoButton, panelCaption, pieBox;
+let legendDots = [];   // i 4 pallini colorati della legenda
+let legendTexts = [];  // le 4 frasi della legenda
+let panelReady = false; // diventa true quando il riquadro è pronto (serve a windowResized)
 
 // 2. SETUP E LETTURA DEI DATI
 
 // "async" + "await": setup aspetta che il csv e i font siano pronti
 async function setup() {
   noCanvas(); // il canvas lo creiamo più avanti, quando i dati sono pronti
-  fixHeader(); // l'intestazione deve avere la stessa linea di quella della pagina principale
-  yearBar = document.getElementById('yearBar');
-  scrollBox = document.getElementById('scrollBox');
+
+  // prende gli elementi html che ci servono
+  // select('#nome') al posto di document.getElementById('nome'), selectAll('.classe') per averne più d'uno
+  yearBar = select('#yearBar');
+  scrollBox = select('#scrollBox');
+  countryTitle = select('#countryName');
+  subtitleBox = select('#subtitle');
+  panel = select('#gdpPanel');
+  panelHead = select('#gdpHead');
+  panelInfo = select('#gdpInfoBox');
+  panelInfoButton = select('#gdpInfoButton');
+  panelCaption = select('#gdpCaption');
+  pieBox = select('#gdpPie');
+  legendDots = selectAll('.gdp-dot');
+  legendTexts = selectAll('.gdp-legend-text');
+
+  // .mouseClicked(funzione) al posto dell'onclick scritto in country.html (scatta al click, come l'onclick di prima)
+  panelInfoButton.mouseClicked(toggleGdpInfo);
 
   // legge il codice del paese dall'indirizzo: country.html?c=IT&y=2020
-  let params = new URLSearchParams(location.search);
-  iso = params.get('c');
+  // getURLParams() al posto di new URLSearchParams(location.search): restituisce una scatola { c: 'IT', y: '2020' }
+  let params = getURLParams();
+  iso = params.c;
 
   let lines = await loadStrings(csvPath);
   readData(lines);
 
   // se non ci sono anni, il paese non esiste nel csv
   if (years.length == 0) {
-    document.getElementById('countryName').textContent = 'NOT FOUND';
+    countryTitle.html('NOT FOUND'); // .html(testo) al posto di .textContent = testo
     return;
   }
 
   chooseScale();
 
   // anno scelto (y nell'indirizzo); se non esiste usa l'ultimo
-  let wantedYear = parseFloat(params.get('y'));
-  yearIndex = years.indexOf(wantedYear);
+  let wantedYear = float(params.y);
+  yearIndex = years.indexOf(wantedYear); // indexOf resta quello di javascript: p5 non ha un equivalente
   if (yearIndex < 0) yearIndex = years.length - 1;
 
-  document.getElementById('countryName').textContent = countryName.toUpperCase();
-  document.title = 'PAY DAY - ' + countryName;
+  countryTitle.html(countryName.toUpperCase()); // toUpperCase non ha equivalenti in p5
+  select('title').html('PAY DAY - ' + countryName); // il titolo della scheda del browser: select('title') al posto di document.title
   updateSubtitle();
   drawYearBar();
 
-  await document.fonts.ready; // aspetta che i font siano caricati
+  await document.fonts.ready; // aspetta che i font siano caricati (p5 non ha un equivalente)
 
-  createCanvas(scrollBox.clientWidth, scrollBox.clientHeight).parent('chartBox');
+  // scrollBox.width e scrollBox.height sono le misure p5 della scatola (come clientWidth/clientHeight, perché #scrollBox non ha bordi)
+  // si riseleziona dopo i font: il titolo cambia altezza quando Unbounded è caricato, e con lui l'altezza di #scrollBox
+  scrollBox = select('#scrollBox');
+  createCanvas(scrollBox.width, scrollBox.height).parent('chartBox');
   setupSubtitle();
-  createPanel();
-}
-
-// intestazione identica a quella dell'index (56px, linea sotto, linea dopo il titolo)
-// style.css resta com'è: qui si correggono solo le misure della riga del titolo
-function fixHeader() {
-  let header = document.querySelector('header');
-  let titleRow = header.querySelector('.title-row');
-  let title = document.getElementById('countryName');
-
-  header.style.flex = '0 0 56px';      // non si restringe mai, anche se la pagina e' piena
-  header.style.paddingTop = '0';
-
-  titleRow.style.alignItems = 'stretch';   // la linea dopo il nome va da sopra a sotto
-  titleRow.style.gap = '16px';
-  titleRow.style.paddingLeft = '18px';
-
-  title.style.padding = '0 18px 0 2px';    // stesso padding destro dell'h1 dell'index
-  title.style.whiteSpace = 'nowrap';       // un nome lungo non va a capo
+  setupPanel();
+  panelReady = true;
 }
 
 // quando la finestra cambia dimensione, adattiamo canvas e riquadro
 function windowResized() {
-  if (panel == undefined) return; // la pagina non è ancora pronta
-  resizeCanvas(scrollBox.clientWidth, scrollBox.clientHeight);
+  if (panelReady == false) return; // la pagina non è ancora pronta
+  scrollBox = select('#scrollBox'); // width e height di p5 sono la misura del momento della select(): si riseleziona per averle aggiornate
+  resizeCanvas(scrollBox.width, scrollBox.height);
   placePanel();
 }
 
 // il csv usa la virgola per i decimali (0,1886): la trasformiamo in punto e poi in numero
+// str() e float() di p5 al posto di String() e parseFloat()
 function toNumber(text) {
-  return parseFloat(String(text).replace(',', '.'));
+  return float(str(text).replace(',', '.'));
 }
 
 // legge il csv e tiene solo le righe del paese scelto
 function readData(lines) {
-  let header = lines[0].split(';'); // nomi delle colonne
+  let header = lines[0].split(';'); // nomi delle colonne (split() di p5 non esiste in p5 v2: si usa .split di javascript)
 
   for (let n = 1; n < lines.length; n++) { // si parte da 1: la riga 0 è l'intestazione
     if (lines[n] == '') continue;
@@ -173,7 +180,7 @@ function readData(lines) {
 
     if (row.iso2 != iso) continue; // non è il nostro paese: salta
 
-    let year = parseFloat(row.year);
+    let year = float(row.year);
     years.push(year);
     countryName = row.country_name;
     continentName = row.continent;
@@ -200,6 +207,7 @@ function readData(lines) {
     rows[year].gdp = toNumber(row.gdp_usd_current);
   }
 
+  // sort() resta quello di javascript: in p5 v2 sort() non esiste più
   years.sort(function (a, b) { return a - b; }); // dal più piccolo al più grande
 }
 
@@ -208,12 +216,13 @@ function chooseScale() {
   let highest = 0;
   for (let i = 0; i < years.length; i++) {
     let value = rows[years[i]].avg_posttax_usd_top1;
-    if (value > highest) highest = value;
+    if (value > highest) highest = value; // se manca il dato (NaN) il confronto è falso e lo salta; max() di p5 invece darebbe NaN
   }
   scaleMax = highest * 1.1;
 
   // distanza "tonda" tra le linee (1, 2, 5, 10 volte una potenza di 10), al massimo 6 linee
-  let power = Math.pow(10, Math.floor(Math.log10(scaleMax / 5)));
+  // Math.log10 resta quello di javascript: il log() di p5 è il logaritmo naturale e scrivere log(x) / log(10) può sbagliare di un soffio (2.9999 invece di 3)
+  let power = pow(10, floor(Math.log10(scaleMax / 5)));
   let steps = [1, 2, 5, 10];
   tickStep = steps[3] * power;
   for (let i = 0; i < steps.length; i++) {
@@ -251,11 +260,18 @@ function xPosition(dollars) {
   return map(constrain(dollars, 0, scaleMax), 0, scaleMax, marginLeft, width - marginRight);
 }
 
+// numero con il punto delle migliaia: 1419388 diventa "1.419.388"
+// nfc() di p5 mette le virgole (1,419,388), poi le cambiamo in punti
+function formatFull(n) {
+  return nfc(round(n)).replace(/,/g, '.');
+}
+
 // numeri dell'asse in forma corta: 200000 diventa "200K", 1500000 diventa "1.5M"
+// nf(numero, cifre prima della virgola, cifre dopo) al posto di toFixed, poi float() toglie gli zeri in fondo ("1.50" diventa 1.5)
 function formatTick(v) {
   if (v == 0) return '0';
-  if (v >= 1000000) return +(v / 1000000).toFixed(2) + 'M';
-  return +(v / 1000).toFixed(1) + 'K';
+  if (v >= 1000000) return float(nf(v / 1000000, 0, 2)) + 'M';
+  return float(nf(v / 1000, 0, 1)) + 'K';
 }
 
 // colore del gruppo g, preso dalla palette del continente
@@ -266,21 +282,12 @@ function groupColor(g) {
 }
 
 // colore del testo leggibile sopra uno sfondo: scuro se lo sfondo è chiaro, chiaro se è scuro
+// color() trasforma '#RRGGBB' in un colore p5, e red() / green() / blue() ne leggono i tre canali (al posto di parseInt + slice)
 function readableText(hex) {
-  let r = parseInt(hex.slice(1, 3), 16); // spezza '#RRGGBB' nei tre colori
-  let g = parseInt(hex.slice(3, 5), 16);
-  let b = parseInt(hex.slice(5, 7), 16);
-  let brightness = 0.299 * r + 0.587 * g + 0.114 * b; // quanto è luminoso
-  if (brightness > 150) return '#272318';
+  let c = color(hex);
+  let luma = 0.299 * red(c) + 0.587 * green(c) + 0.114 * blue(c); // quanto è luminoso
+  if (luma > 150) return '#272318';
   return '#FFFCF2';
-}
-
-// crea un elemento html con la sua classe css (vedi style.css) e lo mette dentro "parent"
-function makeElement(tag, parent, className) {
-  let element = document.createElement(tag);
-  element.className = className;
-  parent.appendChild(element);
-  return element;
 }
 
 // 4. DISEGNO
@@ -350,7 +357,7 @@ function drawGrid() {
 // è disegnata prima delle barre, così le barre le passano sopra
 function drawOverallLine() {
   if (hasData() == false) return;
-  stroke('#272318');
+  stroke(39, 35, 24, overallAlpha); // stesso colore di #272318, con trasparenza
   strokeWeight(overallWeight);
   line(xPosition(shownOverall), chartTop, xPosition(shownOverall), chartBottom);
 }
@@ -391,7 +398,7 @@ function drawBars() {
 // scrive il reddito del gruppo (numero in grassetto + " USD")
 // fuori dalla barra se c'è spazio, altrimenti dentro
 function drawBarValue(g, y, x0, w) {
-  let number = Math.round(shown[g]).toLocaleString('it-IT');
+  let number = formatFull(shown[g]);
 
   noStroke();
   textSize(13);
@@ -429,15 +436,13 @@ function drawAxes() {
 }
 
 // TESTO "AVERAGE INCOME OVERALL" (html, sopra la linea spessa)
+// le misure del testo (larghezza, altezza, centrato...) stanno in style.css, nella classe .detail-sub
 
-// prepara il testo e misura dove si trova a riposo
+// misura dove si trova il testo a riposo
 function setupSubtitle() {
-  subtitleBox = document.getElementById('subtitle');
-  subtitleBox.style.cssText =
-    'position: relative; z-index: 1; width: ' + subtitleWidth + 'px; height: 1.5em; margin: 10px 0 0 0; text-align: center;';
-
-  let sub = subtitleBox.getBoundingClientRect();
-  let chart = scrollBox.getBoundingClientRect();
+  // getBoundingClientRect: p5 non ha un equivalente (misura la posizione sulla pagina)
+  let sub = subtitleBox.elt.getBoundingClientRect();
+  let chart = scrollBox.elt.getBoundingClientRect();
   subtitleLeft = sub.left + window.scrollX;
   subtitleGap = chart.top - sub.top;
   chartLeft = chart.left + window.scrollX;
@@ -445,65 +450,89 @@ function setupSubtitle() {
 
 // sposta il testo in modo che stia centrato sopra la linea spessa
 function placeSubtitle() {
-  if (subtitleBox == undefined) return;
+  // size() senza numeri restituisce larghezza e altezza attuali dell'elemento
+  let box = subtitleBox.size();
 
   // x: centro del testo = x della linea (ma mai oltre il margine sinistro di 40px)
   let barX = chartLeft + xPosition(shownOverall);
-  let leftEdge = max(40, barX - subtitleWidth / 2);
-  subtitleBox.style.left = Math.round(leftEdge - subtitleLeft) + 'px';
+  let leftEdge = max(40, barX - box.width / 2);
+  subtitleBox.style('left', round(leftEdge - subtitleLeft) + 'px'); // style(nome, valore) al posto di .style.left = valore
 
   // y: il fondo del testo sta 8px sopra la cima del grafico
-  let textH = subtitleBox.scrollHeight;
-  subtitleBox.style.top = Math.round(subtitleGap + chartTop - 8 - textH) + 'px';
+  // scrollHeight (altezza anche con il testo andato a capo): p5 non ha un equivalente
+  let textH = subtitleBox.elt.scrollHeight;
+  subtitleBox.style('top', round(subtitleGap + chartTop - 8 - textH) + 'px');
 }
 
 // scrive il testo (solo se è cambiato)
 function updateSubtitle() {
-  let text = 'No data for this year';
+  let message = 'No data for this year';
   if (hasData()) {
-    text = 'Average income overall: <b>' + Math.round(shownOverall).toLocaleString('it-IT') + '</b> USD';
+    message = 'Average income overall: <b>' + formatFull(shownOverall) + '</b> USD';
   }
-  if (text != lastSubtitle) {
-    document.getElementById('subtitle').innerHTML = text;
-    lastSubtitle = text;
+  if (message != lastSubtitle) {
+    subtitleBox.html(message); // .html(testo) al posto di .innerHTML = testo
+    lastSubtitle = message;
   }
 }
 
-// ---------------------------------------------------------------------------
 // 5. BARRA DEGLI ANNI E TASTIERA
-// ---------------------------------------------------------------------------
 
-// scrive in html 7 posti: 3 anni prima, quello scelto al centro, 3 anni dopo
+// gli elementi p5 che drawYearBar ha creato l'ultima volta (si tolgono prima di ridisegnare)
+let yearItems = [];
+let yearBarBusy = false; // true mentre la barra si sta ridisegnando
+
+// mette l'elemento dentro "parentElement" e se lo ricorda, così al prossimo disegno si può togliere
+function placeInYearBar(element, parentElement) {
+  element.parent(parentElement); // .parent(elemento) al posto di appendChild
+  yearItems.push(element);
+  return element;
+}
+
+// disegna 7 posti: 3 anni prima, quello scelto al centro, 3 anni dopo
+// createButton / createDiv / createSpan, .addClass e .mouseClicked al posto dell'html scritto a mano con gli onclick
+// (.mouseClicked scatta al click, come l'onclick di prima: serve per il numero dell'anno, che apre una casella con il focus)
 function drawYearBar() {
-  let html = '';
+  // togliere la casella dell'anno può far scattare il suo onblur, che richiama questa funzione: la seconda chiamata si ferma qui
+  if (yearBarBusy) return;
+  yearBarBusy = true;
+
+  for (let item of yearItems) item.remove(); // remove() toglie l'elemento dalla pagina e dalla memoria di p5
+  yearItems = [];
+
   for (let offset = -3; offset <= 3; offset++) {
     let pos = yearIndex + offset;
 
     if (pos < 0 || pos >= years.length) {
       // non esiste un anno qui: posto vuoto
-      html += '<span class="year-button empty"></span>';
+      placeInYearBar(createSpan('').addClass('year-button empty'), yearBar);
     } else if (offset != 0) {
       // anno normale: un bottone
-      html += '<button class="year-button" onclick="changeYear(' + pos + ')">' + years[pos] + '</button>';
+      let button = placeInYearBar(createButton(str(years[pos])).addClass('year-button'), yearBar);
+      button.mouseClicked(function () { changeYear(pos); });
     } else {
       // anno scelto: numero grande con le due frecce (spente al primo e all'ultimo anno)
       // le due frecce disegnate in SVG, uguali a quelle della pagina principale
-      let arrowLeft = '<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 8H2M8 1L1 8l7 7"/></svg>';
-      let arrowRight = '<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 8H22M16 1l7 7-7 7"/></svg>';
+      let arrowLeft = '<svg width=\"24\" height=\"16\" viewBox=\"0 0 24 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 8H2M8 1L1 8l7 7\"/></svg>';
+      let arrowRight = '<svg width=\"24\" height=\"16\" viewBox=\"0 0 24 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M1 8H22M16 1l7 7-7 7\"/></svg>';
 
-      let leftOff = '';
-      if (pos == 0) leftOff = ' disabled';
-      let rightOff = '';
-      if (pos == years.length - 1) rightOff = ' disabled';
+      let current = placeInYearBar(createDiv('').addClass('current-year'), yearBar);
 
-      html += '<div class="current-year">';
-      html += '<button class="year-arrow" onclick="changeYear(' + (pos - 1) + ')"' + leftOff + '>' + arrowLeft + '</button>';
-      html += '<div class="year-number">' + years[pos] + '</div>';
-      html += '<button class="year-arrow" onclick="changeYear(' + (pos + 1) + ')"' + rightOff + '>' + arrowRight + '</button>';
-      html += '</div>';
+      let left = placeInYearBar(createButton('').addClass('year-arrow').html(arrowLeft), current);
+      if (pos == 0) left.attribute('disabled', ''); // attribute(nome, valore) al posto di setAttribute
+      left.mouseClicked(function () { changeYear(pos - 1); });
+
+      let number = placeInYearBar(createDiv(str(years[pos])).addClass('year-number'), current);
+      number.attribute('title', 'Click to type a year');
+      number.mouseClicked(editYear);
+
+      let right = placeInYearBar(createButton('').addClass('year-arrow').html(arrowRight), current);
+      if (pos == years.length - 1) right.attribute('disabled', '');
+      right.mouseClicked(function () { changeYear(pos + 1); });
     }
   }
-  yearBar.innerHTML = html;
+
+  yearBarBusy = false;
 }
 
 // cambia anno (chiamata dai bottoni e dalle frecce della tastiera)
@@ -513,12 +542,38 @@ function changeYear(newIndex) {
   updateSubtitle();
   updatePanel();
   drawYearBar();
-  // aggiorna l'indirizzo nel browser senza ricaricare la pagina
+  // aggiorna l'indirizzo nel browser senza ricaricare la pagina (history.replaceState: p5 non ha un equivalente)
   history.replaceState(null, '', '?c=' + iso + '&y=' + years[yearIndex]);
 }
 
-// frecce della tastiera
+// click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
+function editYear() {
+  if (select('#yearInput') != null) return; // la casella è già aperta
+  // onkeydown e onblur scrivono direttamente nell'html: p5 non ha comandi per i tasti e per l'uscita dal focus di una casella
+  select('.year-number').html('<input id="yearInput" class="year-input" maxlength="4" inputmode="numeric" placeholder="' + years[yearIndex] + '" onkeydown="yearInputKey(event)" onblur="drawYearBar()">');
+  select('#yearInput').elt.focus(); // p5 non ha focus(): serve l'elemento html vero
+}
+
+// tasti premuti dentro la casella dell'anno
+function yearInputKey(event) {
+  if (event.key == 'Escape') drawYearBar(); // annulla: torna al numero
+  if (event.key != 'Enter') return;
+
+  let typed = select('#yearInput').value().trim(); // value() di p5 al posto di event.target.value; trim() di p5 non esiste in p5 v2
+  let found = years.indexOf(int(typed)); // -1 se l'anno non c'è (per esempio 1999)
+  if (isYearText(typed) && found >= 0) changeYear(found);
+  else drawYearBar(); // anno non valido: torna al numero
+}
+
+// true se il testo è un numero intero scritto bene, per esempio "2015"
+// int() di p5 legge il numero, str() lo riscrive: se il testo torna uguale era fatto solo di cifre ("2015abc" no, "" no)
+function isYearText(text) {
+  return str(int(text)) == text;
+}
+
+// frecce della tastiera (non mentre stai scrivendo nella casella dell'anno)
 function keyPressed() {
+  if (select('#yearInput') != null) return;
   if (key == 'ArrowLeft') changeYear(yearIndex - 1);
   if (key == 'ArrowRight') changeYear(yearIndex + 1);
 }
@@ -541,67 +596,95 @@ function pieShares() {
   return shares;
 }
 
-// crea il riquadro marrone: titolo, bottone info, didascalia, torta e legenda
-// (lo stile di ogni pezzo sta in style.css, nelle classi .gdp-...)
-function createPanel() {
-  panel = makeElement('div', document.body, 'gdp-panel');
-
-  // intestazione: titolo a sinistra e bottone "i" a destra
-  let head = makeElement('div', panel, 'gdp-head');
-  let title = makeElement('h2', head, 'gdp-title');
-  title.textContent = 'GDP SHARE';
-
-  let infoButton = makeElement('button', head, 'gdp-info-button');
-  infoButton.textContent = 'i';
-  infoButton.setAttribute('aria-label', 'Info');
-  infoButton.onclick = function () {
-    // il riquadro parte subito sotto l'intestazione (titolo e bottone restano visibili)
-    panelInfo.style.top = (head.offsetTop + head.offsetHeight) + 'px';
-    let isOpen = panelInfo.classList.toggle('open');
-    infoButton.textContent = isOpen ? 'x' : 'i'; // la "i" diventa "x" finché il riquadro è aperto
-    infoButton.setAttribute('aria-label', isOpen ? 'Close' : 'Info');
-  };
-
-  // didascalia (la scrive updatePanel)
-  panelCaption = makeElement('p', panel, 'gdp-caption');
-
-  // spazio per la torta
-  pieBox = makeElement('div', panel, 'gdp-pie');
-
-  // legenda: per ogni gruppo un pallino colorato e una frase (la scrive updatePanel)
-  let legend = makeElement('ul', panel, 'gdp-legend');
-  for (let i = 0; i < legendGroups.length; i++) {
-    let item = makeElement('li', legend, 'gdp-legend-item');
-    let dot = makeElement('span', item, 'gdp-dot');
-    dot.style.background = groupColor(i); // il colore dipende dal continente
-    legendTexts[i] = makeElement('span', item, '');
+// prepara il riquadro marrone (titolo, bottone info, didascalia, torta e legenda stanno in country.html)
+// lo stile di ogni pezzo sta in style.css, nelle classi .gdp-...
+function setupPanel() {
+  // i pallini della legenda prendono il colore del continente
+  for (let i = 0; i < legendDots.length; i++) {
+    legendDots[i].style('background', groupColor(i)); // style(nome, valore) al posto di .style.background = valore
   }
-
-  // riquadro che si apre con il bottone "i" (sta sopra tutto il resto)
-  panelInfo = makeElement('div', panel, 'gdp-info-box');
-  panelInfo.innerHTML =
-    '<p>Share of a country\u2019s income received by four groups of adults: the poorest <b>50%</b>, the middle <b>40%</b>, ' +
-    'the next <b>9%</b> and the richest <b>1%</b>. Together they make the whole pie.</p>' +
-    '<p>Data from the <b>World Inequality Database (WID)</b>, which measures each group\u2019s share of ' +
-    '<b>post-tax national income</b>: income after taxes and transfers, with household income split equally between adults. ' +
-    'The 9% is the top 10% minus the top 1%.</p>';
-  // il riquadro sta al posto di caption, torta e legenda: stesso sfondo scuro del pannello, testo chiaro
-  panelInfo.style.cssText = 'left: 0; right: 0; bottom: 0; padding: 12px 26px 24px; overflow: auto; ' +
-    'color: var(--bg); background: var(--ink); border: 0; box-shadow: none;';
 
   placePanel();
   updatePanel();
+  panel.addClass('ready'); // nel css parte nascosto (display: none): con la classe 'ready' si mostra
 
   // la torta è un secondo sketch p5 (modalità istanza): ha il suo canvas, separato dall'istogramma
-  new p5(pieSketch, pieBox);
+  new p5(pieSketch, pieBox.elt);
 }
 
-// posiziona il riquadro a destra, all'altezza del titolo della pagina
+// bottone "i" del riquadro (collegata al bottone con mouseClicked in setup): apre o chiude il riquadro con le informazioni
+function toggleGdpInfo() {
+  // il riquadro parte subito sotto l'intestazione (titolo e bottone restano visibili)
+  // position() senza numeri restituisce { x, y } dell'elemento dentro il riquadro (al posto di offsetTop), height è la sua altezza
+  // si riseleziona: width e height di p5 sono la misura del momento della select(), e in setup il riquadro era ancora nascosto
+  panelHead = select('#gdpHead');
+  panelInfo.style('top', (panelHead.position().y + panelHead.height) + 'px');
+
+  let isOpen = (panelInfo.hasClass('open') == false);
+  if (isOpen) panelInfo.addClass('open');
+  else panelInfo.removeClass('open');
+
+  // la "i" diventa "x" finché il riquadro è aperto
+  if (isOpen) {
+    panelInfoButton.html('x');
+    panelInfoButton.attribute('aria-label', 'Close'); // attribute(nome, valore) al posto di setAttribute
+  } else {
+    panelInfoButton.html('i');
+    panelInfoButton.attribute('aria-label', 'Info');
+  }
+}
+
+// posiziona il riquadro a destra: va dal fondo dell'header alla linea degli anni, a distanza panelGap da tutte e due
 function placePanel() {
-  let box = scrollBox.getBoundingClientRect();
-  panel.style.width = Math.round(window.innerWidth * 0.291) + 'px';
-  panel.style.left = Math.round(window.innerWidth * 0.645 + window.scrollX) + 'px';
-  panel.style.top = Math.round(box.top - 87 + window.scrollY) + 'px';
+  // getBoundingClientRect: p5 non ha un equivalente (window.scrollX / scrollY neppure)
+  let headerBottom = select('header').elt.getBoundingClientRect().bottom + window.scrollY;
+  let yearLine = yearBar.elt.getBoundingClientRect().top + window.scrollY;
+
+  let top = headerBottom + panelGap;
+  let panelH = yearLine - panelGap - top;
+
+  panel.style('width', round(windowWidth * 0.291) + 'px');
+  panel.style('height', max(panelH, 300) + 'px'); // mai più basso di 300px, anche con la finestra molto bassa
+  // position(x, y) al posto di style.left / style.top
+  panel.position(round(windowWidth * 0.645 + window.scrollX), round(top));
+  fitLegend();
+}
+
+// aspetto del riquadro come nel modello: margini laterali e sotto, torta, didascalia e legenda (frasi su due righe)
+let pieMarginTop = 0;       // spazio sopra la torta
+let pieMarginBottom = 0;    // spazio sotto la torta
+let pieWidthShare = 0.8;    // la torta e' larga questa parte della larghezza interna del riquadro (1 = fino ai margini del testo)
+let legendBottomPad = 54;   // spazio sotto la legenda (nel css era 24)
+let legendSidePad = 41;     // padding laterale del riquadro in pixel (nel css era 26)
+let legendIndent = 13;      // la legenda e' rientrata rispetto al titolo
+let legendFontSize = 16;    // grandezza del testo della legenda
+let legendTextWidth = 28;   // larghezza massima del testo in caratteri: oltre va a capo (di solito su due righe)
+let legendItemGap = 16;     // spazio tra una voce e l'altra
+function fitLegend() {
+  panel.style('padding-left', legendSidePad + 'px');
+  panel.style('padding-right', legendSidePad + 'px');
+  panel.style('padding-bottom', legendBottomPad + 'px');
+  pieBox.style('flex', '1 1 0px');   // la scatola della torta prende lo spazio che avanza: didascalia e legenda restano dove sono
+  pieBox.style('margin', pieMarginTop + 'px 0 ' + pieMarginBottom + 'px');
+
+  // didascalia: testo normale, in grassetto solo il numero
+  panelCaption.style('font-weight', '400');
+
+  // legenda: rientro, distanza tra le voci, pallino e frasi su due righe con interlinea stretta
+  select('.gdp-legend').style('margin-left', legendIndent + 'px');
+  select('.gdp-legend').style('gap', legendItemGap + 'px');
+  for (let i = 0; i < legendDots.length; i++) {
+    legendDots[i].style('flex', '0 0 22px');
+    legendDots[i].style('width', '22px');
+    legendDots[i].style('height', '22px');
+  }
+  for (let i = 0; i < legendTexts.length; i++) {
+    legendTexts[i].style('font-size', legendFontSize + 'px');
+    legendTexts[i].style('line-height', '1.05');
+    legendTexts[i].style('max-width', legendTextWidth + 'ch');
+    legendTexts[i].style('white-space', 'normal');
+  }
+  selectAll('.gdp-legend-item').forEach(function (item) { item.style('gap', '16px'); });
 }
 
 // scrive didascalia e legenda per l'anno scelto
@@ -611,34 +694,30 @@ function updatePanel() {
   // "2018 GDP = 20.656.515 million USD"
   let gdpText = 'n/a';
   if (r.gdp > 0) {
-    gdpText = Math.round(r.gdp / 1000000).toLocaleString('it-IT', { useGrouping: 'always' }) + ' million USD';
+    gdpText = '<b>' + formatFull(r.gdp / 1000000) + ' million</b> USD';
   }
-  panelCaption.textContent = years[yearIndex] + ' GDP = ' + gdpText;
+  panelCaption.html(years[yearIndex] + ' gdp = ' + gdpText);
 
   // "The top 1% earned 15,3% of the country's GDP."
   let shares = pieShares();
   for (let i = 0; i < legendGroups.length; i++) {
     if (shares == null) {
-      legendTexts[i].textContent = 'The ' + legendGroups[i].name + ': no data for this year.';
+      legendTexts[i].html('The ' + legendGroups[i].name + ': no data for this year.');
     } else {
       let share = shares[legendGroups[i].shareIndex];
-      let percent = (share * 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-      legendTexts[i].textContent = 'The ' + legendGroups[i].name + ' earned ' + percent + '% of the country\u2019s GDP.';
+      // nf(numero, cifre prima della virgola, cifre dopo): 15.3 resta "15.3", poi il punto diventa virgola
+      let percent = nf(share * 100, 0, 1).replace('.', ',');
+      legendTexts[i].html('The ' + legendGroups[i].name + ' earned ' + percent + '% of the country\u2019s GDP.');
     }
   }
 }
 
-// lato del canvas della torta: circa metà del riquadro, ma mai così grande da far toccare
-// il riquadro alla linea degli anni (tra 90 e 240 pixel)
+// lato del canvas della torta: larghezza interna del riquadro, ma mai più alto dello spazio
+// che resta tra didascalia e legenda (la scatola pieBox lo prende da sola, vedi .gdp-pie in style.css), tra 90 e 420 pixel
 function pieSize() {
-  let wanted = panel.clientWidth * 0.53;
-
-  let yearLine = yearBar.getBoundingClientRect().top + window.scrollY;
-  let panelTop = panel.getBoundingClientRect().top + window.scrollY;
-  let others = panel.offsetHeight - pieBox.offsetHeight; // altezza di tutto il resto (titolo, legenda, margini)
-  let room = yearLine - panelTop - others - panelGap;
-
-  return Math.round(constrain(Math.min(wanted, room), 90, 240));
+  let wanted = (panel.elt.clientWidth - 2 * legendSidePad) * pieWidthShare; // larghezza interna = stessi margini laterali del testo
+  let room = pieBox.elt.clientHeight; // clientHeight: p5 non ha un equivalente
+  return round(constrain(min(wanted, room), 90, 460));
 }
 
 // lo sketch della torta

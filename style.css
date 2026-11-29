@@ -27,6 +27,9 @@ button { font: inherit; color: inherit; }
 h1 { margin: 0; font: 900 var(--h1-size) var(--title); }
 canvas { display: block; }
 
+/* testo selezionato: stesso stile dell'hover dei bottoni (riempimento = colore del testo, testo = colore dello sfondo, sottolineato) */
+::selection { background: var(--ink); color: var(--bg); text-decoration: underline; text-decoration-thickness: 2px; }
+
 /* intestazione: una riga con linea sotto, titolo | ricerca | METHODOLOGY | TEAM */
 header {
   display: flex;
@@ -138,7 +141,11 @@ header h1 { display: flex; align-items: center; padding: 0 18px; border-right: 2
 .year-button.empty { visibility: hidden; }
 
 .current-year { display: flex; align-items: center; gap: 36px; }
-.year-number { font-size: 32px; font-weight: 700; }
+.year-number { font-size: 32px; font-weight: 700; cursor: pointer; }
+.year-number:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+/* casella che sostituisce il numero quando ci clicchi (la crea editYear) */
+.year-input { width: 4.4ch; padding: 0; font: 700 32px 'Geist Mono', monospace; color: var(--ink); text-align: center; background: none; border: 0; border-bottom: 2px solid var(--ink); outline: none; }
+.year-input::placeholder { color: #b9b6a2; }
 
 .year-arrow { display: flex; padding: 4px; border: 0; background: none; cursor: pointer; }
 .year-arrow:disabled { opacity: .25; cursor: default; }
@@ -168,7 +175,8 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 
 /* pagina di dettaglio del paese */
 .detail-title { margin: 30px 0 0 38px; font: 700 28px var(--title); line-height: 1.1; }
-.detail-sub { margin: 10px 0 0 38px; min-height: 1.5em; color: #272318; }
+/* lo sposta country.js (placeSubtitle) in modo che stia centrato sopra la linea spessa */
+.detail-sub { position: relative; z-index: 1; width: 200px; height: 1.5em; margin: 10px 0 0 0; text-align: center; color: #272318; }
 .detail-sub b { color: var(--ink); }
 
 .title-row { display: flex; align-items: center; gap: 16px; }
@@ -177,23 +185,25 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 .back-arrow:hover { transform: translateX(-3px); }
 
 .country-page #scrollBox { width: 60vw; margin-left: 20px; }   /* i numeri (1%, 10%...) partono piu' dentro */
-.country-page header { padding-top: 0; }   /* stessa altezza dell'header dell'index: i bottoni e il loro hover riempiono tutto lo spazio */
+.country-page header { padding-top: 0; flex: 0 0 56px; }   /* stessa altezza dell'header dell'index (non si restringe mai): i bottoni e il loro hover riempiono tutto lo spazio */
 .country-page .title-row { align-items: stretch; padding-left: 18px; }   /* la linea dopo il nome del paese va da sopra a sotto, come nell'index */
 .country-page .back-arrow { display: flex; align-items: center; }
-.country-page .title-row h1 { padding-left: 2px; }
+.country-page .title-row h1 { padding-left: 2px; white-space: nowrap; }   /* un nome lungo non va a capo */
 
-/* riquadro GDP SHARE (country.html: lo crea country.js) */
+/* riquadro GDP SHARE (sta in country.html: country.js lo posiziona, gli da' l'altezza, lo riempie e lo mostra con la classe .ready) */
 .gdp-panel {
   --panel-shadow: 8px;
+  display: none;
   position: absolute;
   padding: 22px 26px 24px;
   color: var(--bg); background: var(--ink);
   border: 2px solid var(--bg); box-shadow: var(--panel-shadow) var(--panel-shadow) 0 var(--ink);
 }
+.gdp-panel.ready { display: flex; flex-direction: column; }   /* colonna: titolo, didascalia, torta (prende lo spazio che avanza), legenda */
 .gdp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .gdp-title { margin: 0; font: 900 28px var(--title); line-height: 1.1; }
 .gdp-caption { margin: 12px 0 0; font-size: 15px; font-weight: 600; }
-.gdp-pie { display: flex; justify-content: center; margin: 16px 0 18px; }
+.gdp-pie { display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 90px; margin: 16px 0 18px; }   /* occupa lo spazio che resta: country.js misura questa scatola per scegliere la grandezza della torta */
 .gdp-legend { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .gdp-legend-item { display: flex; align-items: center; gap: 14px; font-size: 14px; line-height: 1.3; }
 .gdp-dot { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; }
@@ -208,15 +218,68 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 }
 .gdp-info-button:hover { background: var(--bg); color: var(--ink); }
 
-/* riquadro che si apre con la "i": copre il riquadro, stile come quello della pagina principale */
+/* riquadro che si apre con la "i": sta al posto di didascalia, torta e legenda, stesso sfondo scuro del riquadro */
+/* il top lo mette country.js (toggleGdpInfo), subito sotto l'intestazione del riquadro */
 .gdp-info-box {
   display: none;
-  position: absolute; top: 14px; left: 14px; right: 14px; z-index: 2;
-  padding: 16px 20px;
-  color: var(--ink); background: var(--bg);
-  border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 2;
+  padding: 12px 26px 24px; overflow: auto;
+  color: var(--bg); background: var(--ink);
   font-size: 13px; line-height: 1.45;
 }
 .gdp-info-box.open { display: block; }
 .gdp-info-box p { margin: 0 0 12px; }
 .gdp-info-close { padding: 0; border: 0; background: none; text-decoration: underline; color: #8B8873; cursor: pointer; }
+
+/* intro dell'index: sfondo sfocato sopra tutto, con titolo, sottotitolo, 12 barre e bottone EXPLORE */
+#intro {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  background: rgba(255, 252, 242, .55);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  transition: opacity .6s ease;
+}
+/* la classe la mette il bottone EXPLORE (enterSite) oppure lo script nell'head se l'hai gia' vista: sfuma e poi sparisce */
+.intro-seen #intro { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility 0s .6s; }
+
+.intro-title { font: 900 clamp(56px, 11vw, 132px) var(--title); line-height: 1; animation: intro-rise .8s cubic-bezier(.2, .8, .2, 1) both; }
+.intro-sub { max-width: 460px; margin: 18px 0 0; font: 500 15px/1.5 'Geist Mono', monospace; animation: intro-rise .8s .15s cubic-bezier(.2, .8, .2, 1) both; }
+
+/* le 12 linee come nel grafico dell'index: pallino pieno in basso, cerchio vuoto in alto, linea in mezzo */
+/* salgono e scendono in continuo, senza mai sparire: il movimento lo fa lo script in index.html; qui l'altezza (--h) e' solo quella di partenza se lo script non gira; sullo sfondo le linee sottili della griglia */
+.intro-lines {
+  display: flex; align-items: flex-end; gap: 16px;   /* stessa distanza tra tutte le linee: i pallini (14px) non si toccano */
+  flex: none;   /* non si restringe mai, anche con la finestra bassa: altrimenti le linee spariscono e il bottone sale */
+  height: 160px; margin: 44px 0 60px; padding: 8px 10px 0;
+  background: repeating-linear-gradient(to top, #DAD7C6 0 1px, transparent 1px 32px);
+}
+.intro-lines span {
+  position: relative; flex: none; width: 3px; height: var(--h);   /* --h in pixel (vedi index.html) */
+  background: var(--c);
+}
+.intro-lines span::before, .intro-lines span::after {
+  content: ''; position: absolute; left: 50%;
+  width: 14px; height: 14px; margin-left: -7px;
+  border-radius: 50%; box-sizing: border-box;
+}
+.intro-lines span::before { top: -7px; background: var(--l); border: 2px solid var(--c); }   /* 1% piu' ricco: cerchio vuoto, colore chiaro */
+.intro-lines span::after { bottom: -7px; background: var(--c); }                              /* 50% piu' povero: pallino pieno (sta sopra la linea) */
+@keyframes intro-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* bottone EXPLORE: come gli altri (ombra dura, hover a colori invertiti) */
+.explore-button {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 30px;
+  font: 800 18px 'Geist Mono', monospace; letter-spacing: .5px;
+  background: var(--bg); border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  animation: intro-rise .8s 1.3s cubic-bezier(.2, .8, .2, 1) both;
+}
+.explore-button:focus { outline: none; }   /* niente bordo blu del browser (il bottone ha l'autofocus, cosi' si puo' premere Invio) */
+.explore-button:hover { background: var(--ink); color: var(--bg); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-title, .intro-sub, .explore-button { animation: none; }
+}
