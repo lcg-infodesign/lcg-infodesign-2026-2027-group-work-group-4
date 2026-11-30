@@ -42,13 +42,13 @@ let marginBottom = 44;
 // aspetto delle barre
 let barShare = 0.55;   // quanto è alta una barra rispetto allo spazio che avrebbe
 let rowSpread = 0.8;   // distanza tra una barra e la successiva
-let padTop = 55;       // spazio tra la cima delle linee verticali e la prima barra
-let padBottom = 55;    // spazio tra l'ultima barra e la linea in fondo
+let padTop = 0.09;     // spazio tra la cima delle linee verticali e la prima barra (frazione dell'altezza del canvas: 0.09 = 9%)
+let padBottom = 0.09;  // spazio tra l'ultima barra e la linea in fondo (frazione dell'altezza del canvas)
 let shadowX = 4;       // ombra delle barre: verso destra
 let shadowY = 4;       // ombra delle barre: verso il basso
 let panelGap = 36;     // spazio tra il riquadro GDP SHARE e le due linee (sopra: l'header, sotto: la linea degli anni)
-let padTopMin = 20;    // spazio minimo tra la cima delle linee verticali e la prima barra (quando il testo in alto preme)
-let subtitleMargin = 6; // respiro minimo tra il testo "Average income overall" e il titolo sopra
+let padTopMin = 0.035; // spazio minimo tra la cima delle linee verticali e la prima barra, quando il testo in alto preme (frazione dell'altezza)
+let subtitleMargin = 0.01; // respiro minimo tra il testo "Average income overall" e il titolo sopra (frazione dell'altezza)
 let overallWeight = 2; // spessore della linea dell'income medio (era 3)
 let overallAlpha = 100; // trasparenza della linea dell'income medio, da 0 (invisibile) a 255 (piena)
 
@@ -327,8 +327,14 @@ function calcLayout() {
   // il testo "Average income overall" sta sopra la cima del grafico (vedi placeSubtitle):
   // con la finestra bassa la cima salirebbe e il testo finirebbe sopra il titolo.
   // La cima non può stare più in alto di: altezza del testo + 8px + respiro - distanza a riposo
+  // le frazioni diventano pixel con l'altezza attuale del canvas (il testo invece ha un'altezza fissa in px, dal css)
+  let padTopPx = padTop * height;
+  let padBottomPx = padBottom * height;
+  let padTopMinPx = padTopMin * height;
+  let subtitleMarginPx = subtitleMargin * height;
+
   let subtitleH = subtitleBox.elt.scrollHeight;
-  let minChartTop = subtitleH + 8 + subtitleMargin - subtitleGap;
+  let minChartTop = subtitleH + 8 + subtitleMarginPx - subtitleGap;
 
   let areaTop = marginTop;
   let areaBottom = height - marginBottom;
@@ -337,7 +343,7 @@ function calcLayout() {
   // prima si accorcia solo lo spazio sopra la prima barra (padTop), fino a padTopMin;
   // solo se non basta si abbassa l'inizio del blocco (le barre si rimpiccioliscono un po')
   let k = (1 - (rowSpread * (n - 1) + barShare) / n) / 2; // quota di area libera sopra il blocco
-  let wantedStart = minChartTop + padTopMin;
+  let wantedStart = minChartTop + padTopMinPx;
   if (areaTop + k * (areaBottom - areaTop) < wantedStart) {
     areaTop = (wantedStart - k * areaBottom) / (1 - k);
   }
@@ -350,8 +356,8 @@ function calcLayout() {
   let blockH = rowH * (n - 1) + barH; // altezza di tutte e 4 le barre insieme
   startY = areaTop + ((areaBottom - areaTop) - blockH) / 2;
 
-  chartTop = max(startY - padTop, minChartTop);
-  chartBottom = startY + blockH + padBottom;
+  chartTop = max(startY - padTopPx, minChartTop);
+  chartBottom = startY + blockH + padBottomPx;
 }
 
 // linee verticali sottili e numeri sotto
@@ -663,46 +669,61 @@ function placePanel() {
 
   panel.style('width', round(windowWidth * 0.291) + 'px');
   panel.style('height', max(panelH, 300) + 'px'); // mai più basso di 300px, anche con la finestra molto bassa
+  panelHeightNow = max(panelH, 300);
   // position(x, y) al posto di style.left / style.top
   panel.position(round(windowWidth * 0.645 + window.scrollX), round(top));
   fitLegend();
 }
 
 // aspetto del riquadro come nel modello: margini laterali e sotto, torta, didascalia e legenda (frasi su due righe)
-let pieMarginTop = 0;       // spazio sopra la torta
-let pieMarginBottom = 0;    // spazio sotto la torta
-let pieWidthShare = 0.8;    // la torta e' larga questa parte della larghezza interna del riquadro (1 = fino ai margini del testo)
-let legendBottomPad = 54;   // spazio sotto la legenda (nel css era 24)
-let legendSidePad = 41;     // padding laterale del riquadro in pixel (nel css era 26)
-let legendIndent = 13;      // la legenda e' rientrata rispetto al titolo
-let legendFontSize = 16;    // grandezza del testo della legenda
-let legendTextWidth = 28;   // larghezza massima del testo in caratteri: oltre va a capo (di solito su due righe)
-let legendItemGap = 16;     // spazio tra una voce e l'altra
+// le misure verticali sono frazioni dell'altezza del riquadro (0.03 = 3%), poi tenute tra un minimo e un massimo in pixel:
+// così con la finestra bassa tutto si stringe insieme, ma il testo non diventa illeggibile
+let pieMarginTop = 0.035;     // spazio sopra la torta
+let pieMarginBottom = 0.035;  // spazio sotto la torta
+let pieWidthShare = 0.75;     // la torta e' larga questa parte della larghezza interna del riquadro (1 = fino ai margini del testo)
+let legendBottomPad = 0.08;   // spazio sotto la legenda (nel css era 24)
+let legendSidePad = 41;       // padding laterale del riquadro in pixel (nel css era 26)
+let legendIndent = 13;        // la legenda e' rientrata rispetto al titolo
+let legendFontSize = 0.026;   // grandezza del testo della legenda (minimo 11px, massimo 16px)
+let legendDotSize = 0.034;    // diametro dei pallini (minimo 14px, massimo 22px)
+let legendTextWidth = 28;     // larghezza massima del testo in caratteri: oltre va a capo (di solito su due righe)
+let legendItemGap = 0.014;    // spazio tra una voce e l'altra (minimo 5px, massimo 12px)
+let legendDotGap = 0.022;     // spazio tra pallino e frase (minimo 8px, massimo 14px)
+
+// frazione dell'altezza del riquadro -> pixel, tra un minimo e un massimo
+let panelHeightNow = 600; // altezza del riquadro, la scrive placePanel (a quel punto il riquadro e' ancora nascosto, clientHeight darebbe 0)
+function panelRel(fraction, minPx, maxPx) {
+  return round(constrain(fraction * panelHeightNow, minPx, maxPx));
+}
+
 function fitLegend() {
   panel.style('padding-left', legendSidePad + 'px');
   panel.style('padding-right', legendSidePad + 'px');
-  panel.style('padding-bottom', legendBottomPad + 'px');
+  panel.style('padding-bottom', panelRel(legendBottomPad, 24, 54) + 'px');
   pieBox.style('flex', '1 1 0px');   // la scatola della torta prende lo spazio che avanza: didascalia e legenda restano dove sono
-  pieBox.style('margin', pieMarginTop + 'px 0 ' + pieMarginBottom + 'px');
+  let pieMT = panelRel(pieMarginTop, 6, 30);
+  let pieMB = panelRel(pieMarginBottom, 6, 30);
+  pieBox.style('margin', pieMT + 'px 0 ' + pieMB + 'px');
 
   // didascalia: testo normale, in grassetto solo il numero
   panelCaption.style('font-weight', '400');
 
   // legenda: rientro, distanza tra le voci, pallino e frasi su due righe con interlinea stretta
+  let dot = panelRel(legendDotSize, 14, 22);
   select('.gdp-legend').style('margin-left', legendIndent + 'px');
-  select('.gdp-legend').style('gap', legendItemGap + 'px');
+  select('.gdp-legend').style('gap', panelRel(legendItemGap, 5, 12) + 'px');
   for (let i = 0; i < legendDots.length; i++) {
-    legendDots[i].style('flex', '0 0 22px');
-    legendDots[i].style('width', '22px');
-    legendDots[i].style('height', '22px');
+    legendDots[i].style('flex', '0 0 ' + dot + 'px');
+    legendDots[i].style('width', dot + 'px');
+    legendDots[i].style('height', dot + 'px');
   }
   for (let i = 0; i < legendTexts.length; i++) {
-    legendTexts[i].style('font-size', legendFontSize + 'px');
+    legendTexts[i].style('font-size', panelRel(legendFontSize, 11, 16) + 'px');
     legendTexts[i].style('line-height', '1.05');
     legendTexts[i].style('max-width', legendTextWidth + 'ch');
     legendTexts[i].style('white-space', 'normal');
   }
-  selectAll('.gdp-legend-item').forEach(function (item) { item.style('gap', '16px'); });
+  selectAll('.gdp-legend-item').forEach(function (item) { item.style('gap', panelRel(legendDotGap, 8, 14) + 'px'); });
 }
 
 // scrive didascalia e legenda per l'anno scelto
