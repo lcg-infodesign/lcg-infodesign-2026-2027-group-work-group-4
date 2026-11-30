@@ -191,7 +191,7 @@ function readData(lines) {
 
     if (row.iso2 != iso) continue; // non è il nostro paese: salta
 
-    let year = float(row.year);
+    let year = float(row.year); //converte l'anno in numero
     years.push(year);
     countryName = row.country_name;
     continentName = row.continent;

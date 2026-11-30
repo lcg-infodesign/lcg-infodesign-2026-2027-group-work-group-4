@@ -241,7 +241,7 @@ function placeLines() {
 }
 
 
-// 3. FUNZIONI DI AIUTO
+// 3. FUNZIONI PER IL GRAFICO
 
 // reddito del 50% più povero del paese i, nell'anno scelto
 function getPoor(i) {
