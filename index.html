@@ -7,6 +7,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 
+  <!-- intro: parte a ogni caricamento o refresh della pagina, ma NON quando torni dalle pagine dei paesi -->
+  <!-- ('skipIntro' lo lascia la freccia indietro di country.html; poi ci sono i bottoni avanti/indietro del browser) -->
+  <!-- la classe 'intro-seen' sull'html la mette qui, prima che la pagina venga disegnata, così non lampeggia -->
+  <script>
+    try {
+      let nav = performance.getEntriesByType('navigation')[0];
+      let comingBack = sessionStorage.getItem('skipIntro') || (nav && nav.type == 'back_forward');
+      sessionStorage.removeItem('skipIntro'); // serve una volta sola: al prossimo refresh l'intro riparte
+      if (comingBack) document.documentElement.classList.add('intro-seen');
+    } catch (e) {}
+  </script>
+
   <script src="libraries/p5.min.js"></script>
   <script src="libraries/p5.sound.min.js"></script>
   <script src="sketch.js"></script>
@@ -31,10 +43,18 @@
   <div id="scrollBox">
     <div id="chartBox"></div>
 
-    <button class="info-button" onclick="infoBox.classList.add('open'); this.style.display='none'">i</button>
+    <button class="info-button">i</button>
     <div class="info-box" id="infoBox">
-      <p>The graph shows the difference in average income between the richest 1% and the poorest 50% of each nation in the world. Hover a bar for details, click it to open the country page.</p>
-      <button onclick="infoBox.classList.remove('open'); document.querySelector('.info-button').style.display='block'">Close</button>
+      <p>Each country is a line between two groups: the poorest 50% (filled dot) and the richest 1% (empty circle). The <b>length of the line is the income gap</b>: <b>Income gap = Top 1% − Bottom 50%</b>. Use the two buttons at the top to switch between the <b>income in USD</b> and the <b>multiplier</b>: in the multiplier view the poorest 50% is always 1x and the line shows <b>how many times</b> the top 1% earns more (<b>Top 1% ÷ Bottom 50%</b>). Hover a country for details, click it to open the country page.</p>
+      <p style="display:flex; align-items:center; gap:10px;">
+        <svg width="24" height="56" viewBox="0 0 24 56" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 8V47"/><circle cx="12" cy="7" r="4.5" fill="var(--bg)"/><circle cx="12" cy="49" r="4.5" fill="currentColor" stroke="none"/></svg>
+        <span>the longer the line, the bigger the distance between the two groups</span>
+      </p>
+      <button id="infoClose">Close</button>
+    </div>
+    <div class="mode-toggle">
+      <button class="mode-button active" id="timesButton">MULTIPLIER (TIMES)</button>
+      <button class="mode-button" id="usdButton">AVERAGE INCOME (USD)</button>
     </div>
   </div>
 
@@ -44,15 +64,78 @@
   <!-- tooltip: lo muove lo sketch -->
   <div id="tooltip"></div>
 
+  <!-- intro: sfondo sfocato con titolo, sottotitolo, 12 barre animate e bottone EXPLORE (si vede una sola volta per sessione) -->
+  <div id="intro" role="dialog" aria-label="Welcome">
+    <div class="intro-title">PAY DAY</div>
+    <p class="intro-sub">The distance between the richest 1% and the poorest 50%, country by country, 2000-2024.</p>
+
+    <!-- le 12 linee come nel grafico: pallino pieno in basso, cerchio vuoto in alto, in ordine di colore (2 per continente) -->
+    <!-- --h = altezza in pixel, --c = colore scuro del continente, --l = colore chiaro (riempimento del cerchio), --i = ordine di arrivo -->
+    <div class="intro-lines" aria-hidden="true">
+      <span style="--h: 45px;  --c: #8A5A1E; --l: #FFE3BE; --i: 0"></span>
+      <span style="--h: 69px;  --c: #8A5A1E; --l: #FFE3BE; --i: 1"></span>
+      <span style="--h: 66px;  --c: #D9532B; --l: #FFBF94; --i: 2"></span>
+      <span style="--h: 108px;  --c: #D9532B; --l: #FFBF94; --i: 3"></span>
+      <span style="--h: 90px;  --c: #2B3A8C; --l: #E7ECFF; --i: 4"></span>
+      <span style="--h: 132px;  --c: #2B3A8C; --l: #E7ECFF; --i: 5"></span>
+      <span style="--h: 78px;  --c: #4A8F3C; --l: #E3F5E1; --i: 6"></span>
+      <span style="--h: 150px; --c: #4A8F3C; --l: #E3F5E1; --i: 7"></span>
+      <span style="--h: 57px;  --c: #B0309A; --l: #FFDEF4; --i: 8"></span>
+      <span style="--h: 96px;  --c: #B0309A; --l: #FFDEF4; --i: 9"></span>
+      <span style="--h: 72px;  --c: #5B2A9A; --l: #F3DBFF; --i: 10"></span>
+      <span style="--h: 120px;  --c: #5B2A9A; --l: #F3DBFF; --i: 11"></span>
+    </div>
+
+    <button class="explore-button" autofocus>
+      EXPLORE
+      <svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 8H22M16 1l7 7-7 7"/></svg>
+    </button>
+  </div>
+
+  <!-- le 12 linee dell'intro: all'inizio spuntano dal basso, poi salgono e scendono per sempre senza mai sparire -->
+  <!-- ogni linea sceglie da sola a caso dove andare e quanto ci mette: nessuna segue un'altra -->
+  <!-- sta qui e non in sketch.js perché deve partire subito, prima che p5 sia pronto (per questo Math.random al posto di random()) -->
+  <script>
+    (function () {
+      let minHeight = 24;    // altezza minima di una linea: mai più bassa, così non sparisce (pallino e cerchio restano staccati)
+      let maxHeight = 150;   // altezza massima
+      function randomBetween(a, b) { return a + Math.random() * (b - a); }
+
+      // chi ha chiesto di ridurre i movimenti vede le linee ferme (altezze di partenza, vedi --h in html)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      // un "tratto" di movimento: la linea va dall'altezza "from" a una nuova altezza a caso, poi ne parte un altro
+      // (element.animate: animazione del browser, senza css; "delay" serve solo al primo tratto)
+      function move(line, from, delay) {
+        let to = Math.round(randomBetween(minHeight, maxHeight));
+        if (from >= minHeight && Math.abs(to - from) < 30) to = from < 90 ? from + 40 : from - 40; // niente tratti troppo corti
+
+        let leg = line.animate(
+          [{ height: from + 'px' }, { height: to + 'px' }],
+          { duration: randomBetween(800, 1500), delay: delay, easing: 'ease-in-out', fill: 'backwards' }
+        );
+        leg.onfinish = function () {
+          line.style.height = to + 'px'; // la linea resta dove è arrivata...
+          leg.cancel();                  // ...e il tratto finito si butta via
+          move(line, to, 0);             // poi parte il successivo
+        };
+      }
+
+      document.querySelectorAll('.intro-lines span').forEach(function (line) {
+        move(line, 0, randomBetween(0, 1.2) * 1000); // il primo tratto parte da zero: la linea spunta dal basso
+      });
+    })();
+  </script>
+
   <dialog id="methodologyDialog" onclick="if (event.target == this) this.close()">
     <form method="dialog"><button class="close-button">x</button></form>
     <h3>Methodology</h3>
-    <p>Each bar is one country. For the selected year its height is the <b>difference</b> between the average post-tax income (USD) of the richest 1% (<code>avg_posttax_usd_top1</code>) and of the poorest 50% (<code>avg_posttax_usd_bottom50</code>).</p>
+    <p>Each country is drawn as a line between the average post-tax income (USD) of the poorest 50% (<code>avg_posttax_usd_bottom50</code>, filled dot) and of the richest 1% (<code>avg_posttax_usd_top1</code>, empty circle). The length of the line is the <b>income gap</b> between the two. The multiplier view fixes the poorest 50% at 1x and puts the empty circle at <b>Top 1% ÷ Bottom 50%</b>, i.e. how many times the richest 1% earns the poorest 50%.</p>
     <ul>
-      <li>The vertical axis is linear but in two stretches: 0 to 1M uses most of the height, 1M to 3M is compressed. Bars above 3M are cut and continue dashed, with their value written on top.</li>
+      <li>The vertical axis is linear but in two stretches. In USD: 0 to 1M uses most of the height, 1M to 3M is compressed. In multiplier: 1x to 100x uses most of the height, 100x to 200x is compressed. When the top 1% goes beyond the top of the axis the line is cut and continues dashed, with the value written on top.</li>
       <li>2000-2024, countries grouped by continent, alphabetical.</li>
-      <li>Hover a bar for the exact values, click it to open the country specific page.</li>
-      <li>Use the left / right arrow keys or the year bar to change year.</li>
+      <li>Hover a country for the exact values and the income gap, click it to open the country specific page.</li>
+      <li>Use the left / right arrow keys or the year bar to change year, or click the current year and type one.</li>
     </ul>
   </dialog>
 

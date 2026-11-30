@@ -14,7 +14,7 @@
   <!-- freccia indietro + nome paese + bottoni -->
   <header>
   <div class="title-row">
-    <a class="back-arrow" href="index.html" aria-label="Back">
+    <a class="back-arrow" href="index.html" aria-label="Back" onclick="sessionStorage.setItem('skipIntro', '1')"> <!-- dice all'index di non rifare l'intro -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter">
         <path d="M21 12H4M11 5l-7 7 7 7"/>
       </svg>
@@ -36,6 +36,29 @@
   <!-- barra degli anni (la riempie drawYearBar nello sketch) -->
   <div id="yearBar"></div>
 
+  <!-- riquadro GDP SHARE: nasce nascosto, country.js lo posiziona, gli da' l'altezza (dall'header alla linea degli anni), lo riempie (didascalia, legenda) e lo mostra -->
+  <!-- la torta e' un secondo sketch p5 che finisce dentro #gdpPie -->
+  <div class="gdp-panel" id="gdpPanel">
+    <div class="gdp-head" id="gdpHead">
+      <h2 class="gdp-title">GDP SHARE</h2>
+      <button class="gdp-info-button" id="gdpInfoButton" aria-label="Info">i</button>
+    </div>
+    <p class="gdp-caption" id="gdpCaption"></p>
+    <div class="gdp-pie" id="gdpPie"></div>
+    <!-- 4 voci, dall'alto in basso: top 1%, 9%, 40%, bottom 50% (pallino colorato + frase, li scrive country.js) -->
+    <ul class="gdp-legend">
+      <li class="gdp-legend-item"><span class="gdp-dot"></span><span class="gdp-legend-text"></span></li>
+      <li class="gdp-legend-item"><span class="gdp-dot"></span><span class="gdp-legend-text"></span></li>
+      <li class="gdp-legend-item"><span class="gdp-dot"></span><span class="gdp-legend-text"></span></li>
+      <li class="gdp-legend-item"><span class="gdp-dot"></span><span class="gdp-legend-text"></span></li>
+    </ul>
+    <!-- riquadro che si apre con la "i": copre didascalia, torta e legenda -->
+    <div class="gdp-info-box" id="gdpInfoBox">
+      <p>Share of a country&rsquo;s income received by four groups of adults: the poorest <b>50%</b>, the middle <b>40%</b>, the next <b>9%</b> and the richest <b>1%</b>. Together they make the whole pie.</p>
+      <p>Data from the <b>World Inequality Database (WID)</b>, which measures each group&rsquo;s share of <b>post-tax national income</b>: income after taxes and transfers, with household income split equally between adults. The 9% is the top 10% minus the top 1%.</p>
+    </div>
+  </div>
+
   <!-- finestre: si aprono con showModal(), si chiudono con la x, Esc o un click fuori -->
   <dialog id="methodologyDialog" onclick="if (event.target == this) this.close()">
     <form method="dialog"><button class="close-button">x</button></form>
@@ -45,7 +68,7 @@
       <li>The vertical axis is linear but in two stretches: 0 to 1M uses most of the height, 1M to 3M is compressed. Bars above 3M are cut and continue dashed, with their value written on top.</li>
       <li>2000-2024, countries grouped by continent, alphabetical.</li>
       <li>Hover a bar for the exact values, click it to open the country specific page.</li>
-      <li>Use the left / right arrow keys or the year bar to change year.</li>
+      <li>Use the left / right arrow keys or the year bar to change year, or click the current year and type one.</li>
     </ul>
   </dialog>
 
