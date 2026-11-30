@@ -16,13 +16,22 @@
   <header>
   <div class="title-row">
     <a class="back-arrow" href="index.html" aria-label="Back">
-        <span>&#10132;</span>
+      <img src="illustration/arrow.svg" alt="">
     </a>
     <h1 id="countryName">PAY DAY</h1>
   </div>
 
   <div class="toolbar">
-    <button class="pill-button" onclick="methodologyDialog.showModal()">METHODOLOGY</button>
+    <!-- ricerca: come nell'index, ma qui un paese scelto apre subito il suo profilo (lo fa country.js, setupSearch) -->
+    <div id="searchBox">
+      <input id="searchInput" placeholder="Country..." list="countryList" autocomplete="off">
+      <datalist id="countryList"></datalist> 
+      <button class="round-button" id="searchButton" aria-label="search">
+        <span>&#8981;</span>
+      </button>
+      
+    </div>
+    <a class="pill-button" href="methodology.html">METHODOLOGY</a>
     <a class="pill-button" href="team.html">TEAM</a>
   </div>
   </header>

@@ -54,6 +54,7 @@ let overallAlpha = 100; // trasparenza della linea dell'income medio, da 0 (invi
 
 // dati del paese
 let iso;               // codice del paese (per esempio "IT")
+let allCountries = []; // tutti i paesi del csv { name, iso }, per la ricerca
 let years = [];        // anni disponibili, in ordine
 let rows = {};         // rows[anno] = tutti i valori di quell'anno
 let countryName = '';
@@ -77,7 +78,7 @@ let chartBottom = 0;   // y della linea in fondo
 
 // pezzi della pagina html (sono p5.Element, trovati con select())
 // se serve l'elemento html "vero" si usa .elt (es. scrollBox.elt)
-let yearBar, scrollBox, countryTitle;
+let yearBar, scrollBox, countryTitle, searchBox, searchInput;
 let subtitleBox;       // il testo "Average income overall: ..."
 let subtitleLeft = 0;  // posizione a riposo del testo (x)
 let subtitleGap = 0;   // distanza a riposo tra il testo e la cima del grafico
@@ -121,6 +122,7 @@ async function setup() {
 
   let lines = await loadStrings(csvPath);
   readData(lines);
+  setupSearch(); // dopo readData: serve la lista dei paesi (e funziona anche nella pagina NOT FOUND)
 
   // se non ci sono anni, il paese non esiste nel csv
   if (years.length == 0) {
@@ -168,6 +170,7 @@ function toNumber(text) {
 // legge il csv e tiene solo le righe del paese scelto
 function readData(lines) {
   let header = lines[0].split(';'); // nomi delle colonne (split() di p5 non esiste in p5 v2: si usa .split di javascript)
+  let seenIso = {};  // codici paese già salvati in allCountries
 
   for (let n = 1; n < lines.length; n++) { // si parte da 1: la riga 0 è l'intestazione
     if (lines[n] == '') continue;
@@ -178,6 +181,12 @@ function readData(lines) {
     let row = {};
     for (let c = 0; c < header.length; c++) {
       row[header[c]] = fields[c];
+    }
+
+    // ricorda ogni paese una volta sola (per la ricerca)
+    if (seenIso[row.iso2] == undefined) {
+      seenIso[row.iso2] = true;
+      allCountries.push({ name: row.country_name, iso: row.iso2 });
     }
 
     if (row.iso2 != iso) continue; // non è il nostro paese: salta
@@ -211,6 +220,7 @@ function readData(lines) {
 
   // sort() resta quello di javascript: in p5 v2 sort() non esiste più
   years.sort(function (a, b) { return a - b; }); // dal più piccolo al più grande
+  allCountries.sort(function (a, b) { return a.name.localeCompare(b.name); }); // in ordine alfabetico
 }
 
 // l'asse arriva al valore più alto dell'1% (di tutti gli anni) più un po' di margine
@@ -223,8 +233,9 @@ function chooseScale() {
   scaleMax = highest * 1.1;
 
   // distanza "tonda" tra le linee (1, 2, 5, 10 volte una potenza di 10), al massimo 6 linee
-  // Math.log10 resta quello di javascript: il log() di p5 è il logaritmo naturale e scrivere log(x) / log(10) può sbagliare di un soffio (2.9999 invece di 3)
-  let power = pow(10, floor(Math.log10(scaleMax / 5)));
+  // log() di p5 è il logaritmo naturale: log(x) / log(10) è il logaritmo in base 10
+  // può sbagliare di un soffio (2.9999 invece di 3), quindi si aggiunge un pezzettino piccolissimo prima di floor()
+  let power = pow(10, floor(log(scaleMax / 5) / log(10) + 0.000001));
   let steps = [1, 2, 5, 10];
   tickStep = steps[3] * power;
   for (let i = 0; i < steps.length; i++) {
@@ -536,9 +547,8 @@ function drawYearBar() {
       button.mouseClicked(function () { changeYear(pos); });
     } else {
       // anno scelto: numero grande con le due frecce (spente al primo e all'ultimo anno)
-      // le due frecce disegnate in SVG, uguali a quelle della pagina principale
-      let arrowLeft = '<svg width=\"24\" height=\"16\" viewBox=\"0 0 24 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M23 8H2M8 1L1 8l7 7\"/></svg>';
-      let arrowRight = '<svg width=\"24\" height=\"16\" viewBox=\"0 0 24 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M1 8H22M16 1l7 7-7 7\"/></svg>';
+      let arrowLeft = '<img src="illustration/arrow.svg" alt="">';
+      let arrowRight = '<img src="illustration/arrow.svg" alt="">';
 
       let current = placeInYearBar(createDiv('').addClass('current-year'), yearBar);
 
@@ -571,22 +581,33 @@ function changeYear(newIndex) {
 }
 
 // click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
+// Invio ed Esc li gestisce keyPressed, il click fuori lo gestisce mousePressed (qui sotto)
 function editYear() {
   if (select('#yearInput') != null) return; // la casella è già aperta
-  // onkeydown e onblur scrivono direttamente nell'html: p5 non ha comandi per i tasti e per l'uscita dal focus di una casella
-  select('.year-number').html('<input id="yearInput" class="year-input" maxlength="4" inputmode="numeric" placeholder="' + years[yearIndex] + '" onkeydown="yearInputKey(event)" onblur="drawYearBar()">');
-  select('#yearInput').elt.focus(); // p5 non ha focus(): serve l'elemento html vero
+  let number = select('.year-number');
+  number.html(''); // toglie il numero
+
+  // createInput() al posto dell'html scritto a mano: .id, .addClass e .attribute mettono le stesse cose di prima
+  let box = placeInYearBar(createInput(''), number);
+  box.id('yearInput');
+  box.addClass('year-input');
+  box.attribute('maxlength', '4');
+  box.attribute('inputmode', 'numeric');
+  box.attribute('placeholder', str(years[yearIndex]));
+  box.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
 }
 
-// tasti premuti dentro la casella dell'anno
-function yearInputKey(event) {
-  if (event.key == 'Escape') drawYearBar(); // annulla: torna al numero
-  if (event.key != 'Enter') return;
-
-  let typed = select('#yearInput').value().trim(); // value() di p5 al posto di event.target.value; trim() di p5 non esiste in p5 v2
+// Invio dentro la casella dell'anno: va a quell'anno, se esiste (chiamata da keyPressed)
+function submitYear() {
+  let typed = select('#yearInput').value().trim(); // trim() di p5 non esiste in p5 v2
   let found = years.indexOf(int(typed)); // -1 se l'anno non c'è (per esempio 1999)
   if (isYearText(typed) && found >= 0) changeYear(found);
   else drawYearBar(); // anno non valido: torna al numero
+}
+
+// click fuori dalla casella dell'anno: la casella si chiude (event.target è l'elemento su cui hai cliccato)
+function mousePressed(event) {
+  if (select('#yearInput') != null && event.target.id != 'yearInput') drawYearBar();
 }
 
 // true se il testo è un numero intero scritto bene, per esempio "2015"
@@ -595,11 +616,91 @@ function isYearText(text) {
   return str(int(text)) == text;
 }
 
-// frecce della tastiera (non mentre stai scrivendo nella casella dell'anno)
+// tastiera: ENTER ed ESCAPE sono costanti di p5, da confrontare con keyCode
 function keyPressed() {
-  if (select('#yearInput') != null) return;
+  // casella dell'anno aperta: Invio per andarci, Esc per annullare
+  if (select('#yearInput') != null) {
+    if (keyCode == ENTER) submitYear();
+    if (keyCode == ESCAPE) drawYearBar();
+    return;
+  }
+
+  // stai scrivendo nella ricerca: Invio apre il paese, Esc chiude la casella
+  // (document.activeElement è l'elemento html "vero" con il focus, p5 non ha un equivalente)
+  if (document.activeElement == searchInput.elt) {
+    if (keyCode == ENTER) openSearchedCountry();
+    if (keyCode == ESCAPE) closeSearch();
+    return;
+  }
+
+  // frecce: cambiano anno
   if (key == 'ArrowLeft') changeYear(yearIndex - 1);
   if (key == 'ArrowRight') changeYear(yearIndex + 1);
+}
+
+// 5b. RICERCA
+
+// la lente apre e chiude la casella; scrivi un paese e premi Invio (o sceglilo dai suggerimenti) per aprire subito il suo profilo
+function setupSearch() {
+  searchBox = select('#searchBox');
+  searchInput = select('#searchInput');
+
+  // suggerimenti: una <option> per paese dentro il <datalist id="countryList"> (la casella li mostra da sola)
+  for (let i = 0; i < allCountries.length; i++) {
+    createElement('option').attribute('value', allCountries[i].name).parent('countryList');
+  }
+
+  select('#searchButton').mousePressed(function () {
+    if (searchBox.hasClass('open')) {
+      closeSearch();
+    } else {
+      searchBox.addClass('open');
+      searchInput.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
+    }
+  });
+
+  // Invio apre il paese e Esc chiude la casella: lo fa keyPressed (più sotto)
+
+  // quando scrivi si toglie l'avviso "non trovato"; se invece scegli un nome dalla lista (inputType non è un tasto premuto) si apre subito
+  // .input(funzione) al posto di addEventListener('input', funzione): la funzione riceve l'evento
+  searchInput.input(function (event) {
+    searchInput.removeClass('no-match');
+    let picked = (event.inputType == undefined || event.inputType == 'insertReplacementText');
+    if (picked) openSearchedCountry();
+  });
+}
+
+function closeSearch() {
+  searchInput.value('');
+  searchInput.removeClass('no-match');
+  searchBox.removeClass('open');
+}
+
+// cerca il paese scritto: prima il nome uguale, poi uno che inizia così, poi uno che lo contiene (la lista è alfabetica)
+function openSearchedCountry() {
+  let text = searchInput.value().trim().toLowerCase(); // trim() di p5 non esiste in p5 v2, e toLowerCase non ha equivalenti
+  if (text == '') return;
+
+  let found = null;
+  let tests = [
+    function (name) { return name == text; },
+    function (name) { return name.startsWith(text); },
+    function (name) { return name.includes(text); }
+  ];
+  for (let t = 0; t < tests.length && found == null; t++) {
+    for (let i = 0; i < allCountries.length; i++) {
+      if (tests[t](allCountries[i].name.toLowerCase())) { found = allCountries[i]; break; }
+    }
+  }
+
+  if (found == null) {
+    searchInput.addClass('no-match'); // testo barrato, vedi style.css
+    return;
+  }
+
+  // se il paese scelto non ha l'anno corrente, country.html usa il suo ultimo anno
+  let year = years.length > 0 ? years[yearIndex] : '';
+  location.href = 'country.html?c=' + found.iso + '&y=' + year;
 }
 
 // 6. RIQUADRO GDP SHARE E TORTA

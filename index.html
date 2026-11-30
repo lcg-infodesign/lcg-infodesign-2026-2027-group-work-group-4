@@ -29,12 +29,13 @@
     <h1>PAY DAY</h1>
     <div class="toolbar">
       <div id="searchBox">
-        <input id="searchInput" placeholder="Country...">
+        <input id="searchInput" placeholder="Country..." list="countryList" autocomplete="off">
+        <datalist id="countryList"></datalist> 
         <button class="round-button" id="searchButton" aria-label="search">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5L22 22"/></svg>
-        </button>
+        <span>&#8981;</span>
+      </button>
       </div>
-      <button class="pill-button" onclick="methodologyDialog.showModal()">METHODOLOGY</button>
+      <a class="pill-button" href="methodology.html">METHODOLOGY</a>
       <a class="pill-button" href="team.html">TEAM</a>
     </div>
   </header>
@@ -127,17 +128,6 @@
     })();
   </script>
 
-  <dialog id="methodologyDialog" onclick="if (event.target == this) this.close()">
-    <form method="dialog"><button class="close-button">x</button></form>
-    <h3>Methodology</h3>
-    <p>Each country is drawn as a line between the average post-tax income (USD) of the poorest 50% (<code>avg_posttax_usd_bottom50</code>, filled dot) and of the richest 1% (<code>avg_posttax_usd_top1</code>, empty circle). The length of the line is the <b>income gap</b> between the two. The multiplier view fixes the poorest 50% at 1x and puts the empty circle at <b>Top 1% ÷ Bottom 50%</b>, i.e. how many times the richest 1% earns the poorest 50%.</p>
-    <ul>
-      <li>The vertical axis is linear but in two stretches. In USD: 0 to 1M uses most of the height, 1M to 3M is compressed. In multiplier: 1x to 100x uses most of the height, 100x to 200x is compressed. When the top 1% goes beyond the top of the axis the line is cut and continues dashed, with the value written on top.</li>
-      <li>2000-2024, countries grouped by continent, alphabetical.</li>
-      <li>Hover a country for the exact values and the income gap, click it to open the country specific page.</li>
-      <li>Use the left / right arrow keys or the year bar to change year, or click the current year and type one.</li>
-    </ul>
-  </dialog>
 
 </body>
 </html>

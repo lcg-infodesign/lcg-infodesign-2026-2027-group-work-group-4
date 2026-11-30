@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Livello_1" data-name="Livello 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700.16 508.55">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+        stroke: #000;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 50px;
+      }
+    </style>
+  </defs>
+  <polyline class="cls-1" points="255.26 483.55 25 253.29 253.29 25"/>
+  <line class="cls-1" x1="34.01" y1="254.28" x2="675.16" y2="254.28"/>
+</svg>

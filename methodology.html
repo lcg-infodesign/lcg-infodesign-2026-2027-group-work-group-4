@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAY DAY - methodology</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+</head>
+<body class="text-page">
+  <header>
+    <div class="title-row">
+      <a class="back-arrow" href="index.html" aria-label="Back">
+        <img src="illustration/arrow.svg" alt="">
+      </a>
+      <h1>METHODOLOGY</h1>
+    </div>
+
+    <div class= "toolbar">
+      <a class="pill-button" href="team.html">TEAM</a>
+      <a class="pill-button" href="index.html" onclick="sessionStorage.setItem('skipIntro', '1')">PAY DAY</a>
+    </div>
+  </header>
+
+  <main>
+    <h2>The overview chart</h2>
+    <p>Each country is drawn as a line between the average post-tax income (USD) of the poorest 50% (<code>avg_posttax_usd_bottom50</code>, filled dot) and of the richest 1% (<code>avg_posttax_usd_top1</code>, empty circle). The length of the line is the <b>income gap</b> between the two.</p>
+    <p>The multiplier view fixes the poorest 50% at 1x and puts the empty circle at <b>Top 1% &divide; Bottom 50%</b>, i.e. how many times the richest 1% earns the poorest 50%.</p>
+
+    <h3>How to read it</h3>
+    <ul>
+      <li>The vertical axis is linear but in two stretches. In USD: 0 to 1M uses most of the height, 1M to 3M is compressed. In multiplier: 1x to 100x uses most of the height, 100x to 200x is compressed.</li>
+      <li>When the top 1% goes beyond the top of the axis the line is cut and continues dashed, with the value written on top.</li>
+      <li>2000-2024, countries grouped by continent, alphabetical.</li>
+      <li>Hover a country for the exact values and the income gap, click it to open the country specific page.</li>
+      <li>Use the left / right arrow keys or the year bar to change year, or click the current year and type one.</li>
+      <li>Use the search bar to highlight countries by name.</li>
+    </ul>
+
+    <h2>The country page</h2>
+    <p>Each bar is the <b>average post-tax income (USD)</b> of one group of adults in the selected year: the richest <b>1%</b>, the next <b>9%</b>, the middle <b>40%</b> and the poorest <b>50%</b>.</p>
+
+    <h3>How the numbers are built</h3>
+    <ul>
+      <li>The average of the 9% group is not in the data: it is computed from the top 10% and the top 1% as <b>(10% &times; top 10% average &minus; 1% &times; top 1% average) &divide; 9%</b>.</li>
+      <li>The thin line is the <b>average income overall</b>: 50% &times; bottom 50% + 40% &times; middle 40% + 10% &times; top 10% (the top 1% is already inside the top 10%, so it is not added again).</li>
+      <li>The horizontal axis is the same for every year of a country: it reaches the highest top 1% average of the whole period plus a small margin, so bars are comparable when you change year.</li>
+      <li>Use the left / right arrow keys or the year bar to change year, or click the current year and type one.</li>
+      <li>Use the search bar to jump straight to another country: type a name and press Enter, or pick it from the suggestions.</li>
+    </ul>
+
+    <h3>GDP share</h3>
+    <p>The pie shows the share of the country&rsquo;s income received by the same four groups; together they make the whole pie. The share of the 9% is the top 10% share minus the top 1% share. When a year has no valid shares, the legend says so.</p>
+
+    <h2>The data</h2>
+    <p>Data from the <b>World Inequality Database (WID)</b>, which measures each group&rsquo;s income and share of <b>post-tax national income</b>: income after taxes and transfers, with household income split equally between adults. The country&rsquo;s GDP comes from the same dataset (<code>gdp_usd_current</code>).</p>
+    <hr>
+  </main>
+
+  <!--freccia per tornare indietro-->
+  <script>
+    document.querySelector('.back-arrow').addEventListener('click', function (e) {
+      //se c'è una pagina precedente nella cronologia torna lì
+      if (history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+      //altrimenti si ricarica index
+    });
+  </script>
+
+</body>
+</html>
