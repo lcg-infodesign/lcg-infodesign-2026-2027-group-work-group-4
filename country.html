@@ -45,11 +45,11 @@
   <!-- barra degli anni (la riempie drawYearBar nello sketch) -->
   <div id="yearBar"></div>
 
-  <!-- riquadro GDP SHARE: nasce nascosto, country.js lo posiziona, gli da' l'altezza (dall'header alla linea degli anni), lo riempie (didascalia, legenda) e lo mostra -->
+  <!-- riquadro TOTAL INCOME: nasce nascosto, country.js lo posiziona, gli da' l'altezza (dall'header alla linea degli anni), lo riempie (didascalia, legenda) e lo mostra -->
   <!-- la torta e' un secondo sketch p5 che finisce dentro #gdpPie -->
   <div class="gdp-panel" id="gdpPanel">
     <div class="gdp-head" id="gdpHead">
-      <h2 class="gdp-title">GDP SHARE</h2>
+      <h2 class="gdp-title">TOTAL INCOME</h2>
       <button class="gdp-info-button" id="gdpInfoButton" aria-label="Info">i</button>
     </div>
     <p class="gdp-caption" id="gdpCaption"></p>
@@ -63,8 +63,8 @@
     </ul>
     <!-- riquadro che si apre con la "i": copre didascalia, torta e legenda -->
     <div class="gdp-info-box" id="gdpInfoBox">
-      <p>Share of a country&rsquo;s income received by four groups of adults: the poorest <b>50%</b>, the middle <b>40%</b>, the next <b>9%</b> and the richest <b>1%</b>. Together they make the whole pie.</p>
-      <p>Data from the <b>World Inequality Database (WID)</b>, which measures each group&rsquo;s share of <b>post-tax national income</b>: income after taxes and transfers, with household income split equally between adults. The 9% is the top 10% minus the top 1%.</p>
+      <p>Share of a country&rsquo;s total income received by four groups of adults: the poorest <b>50%</b>, the middle <b>40%</b>, the next <b>9%</b> and the richest <b>1%</b>. Together they make the whole pie.</p>
+      <p>Total income = <b>average income of the whole country × population</b>. Data from the <b>World Inequality Database (WID)</b>, which measures each group&rsquo;s share of <b>post-tax national income</b>: income after taxes and transfers, with household income split equally between adults. The 9% is the top 10% minus the top 1%.</p>
     </div>
   </div>
 

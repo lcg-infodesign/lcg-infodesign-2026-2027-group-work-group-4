@@ -21,7 +21,7 @@ let groups = [
   { label: '50%', key: 'avg_posttax_usd_bottom50' }
 ];
 
-// colonne del csv con le quote di GDP (servono per la torta)
+// colonne del csv con le quote di reddito totale (servono per la torta)
 let shareKeys = ['share_posttax_bottom50', 'share_posttax_middle40', 'share_posttax_top10', 'share_posttax_top1'];
 
 // la legenda della torta, dall'alto in basso
@@ -46,7 +46,7 @@ let padTop = 0.09;     // spazio tra la cima delle linee verticali e la prima ba
 let padBottom = 0.09;  // spazio tra l'ultima barra e la linea in fondo (frazione dell'altezza del canvas)
 let shadowX = 4;       // ombra delle barre: verso destra
 let shadowY = 4;       // ombra delle barre: verso il basso
-let panelGap = 36;     // spazio tra il riquadro GDP SHARE e le due linee (sopra: l'header, sotto: la linea degli anni)
+let panelGap = 36;     // spazio tra il riquadro TOTAL INCOME e le due linee (sopra: l'header, sotto: la linea degli anni)
 let padTopMin = 0.035; // spazio minimo tra la cima delle linee verticali e la prima barra, quando il testo in alto preme (frazione dell'altezza)
 let subtitleMargin = 0.01; // respiro minimo tra il testo "Average income overall" e il titolo sopra (frazione dell'altezza)
 let overallWeight = 2; // spessore della linea dell'income medio (era 3)
@@ -85,7 +85,7 @@ let subtitleGap = 0;   // distanza a riposo tra il testo e la cima del grafico
 let chartLeft = 0;     // x del grafico sulla pagina
 let lastSubtitle = ''; // ultimo testo scritto (per riscrivere solo se cambia)
 
-// riquadro GDP SHARE (la struttura sta in country.html, qui lo troviamo e lo riempiamo)
+// riquadro TOTAL INCOME (la struttura sta in country.html, qui lo troviamo e lo riempiamo)
 let panel, panelHead, panelInfo, panelInfoButton, panelCaption, pieBox;
 let legendDots = [];   // i 4 pallini colorati della legenda
 let legendTexts = [];  // le 4 frasi della legenda
@@ -209,13 +209,13 @@ function readData(lines) {
     rows[year].avg_posttax_usd_top10 = top10; // serve per l'income medio
     rows[year].avg_posttax_usd_top9 = (0.10 * top10 - 0.01 * top1) / 0.09;
 
-    // salva le quote di GDP (per la torta)
+    // salva le quote di reddito totale (per la torta)
     for (let k = 0; k < shareKeys.length; k++) {
       rows[year][shareKeys[k]] = toNumber(row[shareKeys[k]]);
     }
 
-    // GDP del paese in dollari
-    rows[year].gdp = toNumber(row.gdp_usd_current);
+    // popolazione del paese (serve per il reddito totale)
+    rows[year].population = toNumber(row.population);
   }
 
   // sort() resta quello di javascript: in p5 v2 sort() non esiste più
@@ -266,6 +266,13 @@ function hasData() {
 function overallAverage() {
   let r = rows[years[yearIndex]];
   return 0.5 * r.avg_posttax_usd_bottom50 + 0.4 * r.avg_posttax_usd_middle40 + 0.1 * r.avg_posttax_usd_top10;
+}
+
+// reddito totale del paese nell'anno scelto, in dollari:
+// reddito medio di tutto il paese (overallAverage) * popolazione
+function totalIncome() {
+  let r = rows[years[yearIndex]];
+  return overallAverage() * r.population;
 }
 
 // da dollari a posizione x sul canvas (0 = sinistra, scaleMax = destra)
@@ -703,9 +710,9 @@ function openSearchedCountry() {
   location.href = 'country.html?c=' + found.iso + '&y=' + year;
 }
 
-// 6. RIQUADRO GDP SHARE E TORTA
+// 6. RIQUADRO TOTAL INCOME E TORTA
 
-// quote di GDP dei 4 gruppi nell'anno scelto, nell'ordine della torta:
+// quote di reddito totale dei 4 gruppi nell'anno scelto, nell'ordine della torta:
 // bottom 50%, middle 40%, top 9%, top 1%  (null se manca qualche dato)
 function pieShares() {
   let r = rows[years[yearIndex]];
@@ -857,14 +864,15 @@ function fitLegend() {
 function updatePanel() {
   let r = rows[years[yearIndex]];
 
-  // "2018 GDP = 20.656.515 million USD"
-  let gdpText = 'n/a';
-  if (r.gdp > 0) {
-    gdpText = '<b>' + formatFull(r.gdp / 1000000) + ' million</b> USD';
+  // "2018 total income = 20.656.515 million USD" (reddito medio * popolazione)
+  let totalText = 'n/a';
+  let total = totalIncome();
+  if (total > 0) {
+    totalText = '<b>' + formatFull(total / 1000000) + ' million</b> USD';
   }
-  panelCaption.html(years[yearIndex] + ' gdp = ' + gdpText);
+  panelCaption.html(years[yearIndex] + ' total income = ' + totalText);
 
-  // "The top 1% earned 15,3% of the country's GDP."
+  // "The top 1% earned 15,3% of the country's total income."
   let shares = pieShares();
   for (let i = 0; i < legendGroups.length; i++) {
     if (shares == null) {
@@ -873,7 +881,7 @@ function updatePanel() {
       let share = shares[legendGroups[i].shareIndex];
       // nf(numero, cifre prima della virgola, cifre dopo): 15.3 resta "15.3", poi il punto diventa virgola
       let percent = nf(share * 100, 0, 1).replace('.', ',');
-      legendTexts[i].html('The ' + legendGroups[i].name + ' earned ' + percent + '% of the country\u2019s GDP.');
+      legendTexts[i].html('The ' + legendGroups[i].name + ' earned ' + percent + '% of the country\u2019s total income.');
     }
   }
 }
