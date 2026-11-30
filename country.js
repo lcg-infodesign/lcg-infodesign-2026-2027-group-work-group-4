@@ -47,6 +47,8 @@ let padBottom = 55;    // spazio tra l'ultima barra e la linea in fondo
 let shadowX = 4;       // ombra delle barre: verso destra
 let shadowY = 4;       // ombra delle barre: verso il basso
 let panelGap = 36;     // spazio tra il riquadro GDP SHARE e le due linee (sopra: l'header, sotto: la linea degli anni)
+let padTopMin = 20;    // spazio minimo tra la cima delle linee verticali e la prima barra (quando il testo in alto preme)
+let subtitleMargin = 6; // respiro minimo tra il testo "Average income overall" e il titolo sopra
 let overallWeight = 2; // spessore della linea dell'income medio (era 3)
 let overallAlpha = 100; // trasparenza della linea dell'income medio, da 0 (invisibile) a 255 (piena)
 
@@ -322,17 +324,33 @@ function animateValues() {
 
 // calcola dove stanno le barre in base all'altezza del canvas
 function calcLayout() {
+  // il testo "Average income overall" sta sopra la cima del grafico (vedi placeSubtitle):
+  // con la finestra bassa la cima salirebbe e il testo finirebbe sopra il titolo.
+  // La cima non può stare più in alto di: altezza del testo + 8px + respiro - distanza a riposo
+  let subtitleH = subtitleBox.elt.scrollHeight;
+  let minChartTop = subtitleH + 8 + subtitleMargin - subtitleGap;
+
   let areaTop = marginTop;
   let areaBottom = height - marginBottom;
-  let fullRow = (areaBottom - areaTop) / groups.length;
+  let n = groups.length;
+
+  // prima si accorcia solo lo spazio sopra la prima barra (padTop), fino a padTopMin;
+  // solo se non basta si abbassa l'inizio del blocco (le barre si rimpiccioliscono un po')
+  let k = (1 - (rowSpread * (n - 1) + barShare) / n) / 2; // quota di area libera sopra il blocco
+  let wantedStart = minChartTop + padTopMin;
+  if (areaTop + k * (areaBottom - areaTop) < wantedStart) {
+    areaTop = (wantedStart - k * areaBottom) / (1 - k);
+  }
+
+  let fullRow = (areaBottom - areaTop) / n;
 
   barH = fullRow * barShare;
   rowH = fullRow * rowSpread;
 
-  let blockH = rowH * (groups.length - 1) + barH; // altezza di tutte e 4 le barre insieme
+  let blockH = rowH * (n - 1) + barH; // altezza di tutte e 4 le barre insieme
   startY = areaTop + ((areaBottom - areaTop) - blockH) / 2;
 
-  chartTop = startY - padTop;
+  chartTop = max(startY - padTop, minChartTop);
   chartBottom = startY + blockH + padBottom;
 }
 
