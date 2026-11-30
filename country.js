@@ -670,6 +670,7 @@ function placePanel() {
   panel.style('width', round(windowWidth * 0.291) + 'px');
   panel.style('height', max(panelH, 300) + 'px'); // mai più basso di 300px, anche con la finestra molto bassa
   panelHeightNow = max(panelH, 300);
+  panelWidthNow = round(windowWidth * 0.291);
   // position(x, y) al posto di style.left / style.top
   panel.position(round(windowWidth * 0.645 + window.scrollX), round(top));
   fitLegend();
@@ -682,23 +683,30 @@ let pieMarginTop = 0.035;     // spazio sopra la torta
 let pieMarginBottom = 0.035;  // spazio sotto la torta
 let pieWidthShare = 0.75;     // la torta e' larga questa parte della larghezza interna del riquadro (1 = fino ai margini del testo)
 let legendBottomPad = 0.08;   // spazio sotto la legenda (nel css era 24)
-let legendSidePad = 41;       // padding laterale del riquadro in pixel (nel css era 26)
-let legendIndent = 13;        // la legenda e' rientrata rispetto al titolo
+let legendSidePad = 0.1;      // padding laterale del riquadro, frazione della larghezza (minimo 20px, massimo 41px; nel css era 26)
+let legendIndent = 0.03;      // la legenda e' rientrata rispetto al titolo, frazione della larghezza (minimo 6px, massimo 13px)
 let legendFontSize = 0.026;   // grandezza del testo della legenda (minimo 11px, massimo 16px)
 let legendDotSize = 0.034;    // diametro dei pallini (minimo 14px, massimo 22px)
-let legendTextWidth = 28;     // larghezza massima del testo in caratteri: oltre va a capo (di solito su due righe)
+let legendOneLineChars = 52;  // caratteri della frase piu' lunga: con il testo cosi' piccolo da farcela, la frase sta su una riga sola
+let legendMinFont = 8;        // grandezza minima del testo della legenda
+let legendTextWidth = 30;     // larghezza massima del testo in caratteri: oltre va a capo (di solito su due righe)
 let legendItemGap = 0.014;    // spazio tra una voce e l'altra (minimo 5px, massimo 12px)
 let legendDotGap = 0.022;     // spazio tra pallino e frase (minimo 8px, massimo 14px)
 
 // frazione dell'altezza del riquadro -> pixel, tra un minimo e un massimo
+let panelAboveRoom = 100;  // spazio fisso sopra la torta (padding, titolo, didascalia), stima in px
+let panelWidthNow = 400;  // larghezza del riquadro, la scrive placePanel
+let sidePadNow = 41;      // padding laterale attuale (lo scrive fitLegend, lo legge pieSize)
 let panelHeightNow = 600; // altezza del riquadro, la scrive placePanel (a quel punto il riquadro e' ancora nascosto, clientHeight darebbe 0)
 function panelRel(fraction, minPx, maxPx) {
   return round(constrain(fraction * panelHeightNow, minPx, maxPx));
 }
 
 function fitLegend() {
-  panel.style('padding-left', legendSidePad + 'px');
-  panel.style('padding-right', legendSidePad + 'px');
+  sidePadNow = round(constrain(legendSidePad * panelWidthNow, 20, 41));
+  let indent = round(constrain(legendIndent * panelWidthNow, 6, 13));
+  panel.style('padding-left', sidePadNow + 'px');
+  panel.style('padding-right', sidePadNow + 'px');
   panel.style('padding-bottom', panelRel(legendBottomPad, 24, 54) + 'px');
   pieBox.style('flex', '1 1 0px');   // la scatola della torta prende lo spazio che avanza: didascalia e legenda restano dove sono
   let pieMT = panelRel(pieMarginTop, 6, 30);
@@ -710,20 +718,38 @@ function fitLegend() {
 
   // legenda: rientro, distanza tra le voci, pallino e frasi su due righe con interlinea stretta
   let dot = panelRel(legendDotSize, 14, 22);
-  select('.gdp-legend').style('margin-left', legendIndent + 'px');
-  select('.gdp-legend').style('gap', panelRel(legendItemGap, 5, 12) + 'px');
+  let dotGap = panelRel(legendDotGap, 8, 14);
+
+  // grandezza del testo: il testo e' lo stesso di sempre, e va a capo da solo nello spazio che c'e'
+  // - "twoLineFont" = la grandezza piu' grande con cui la frase sta su due righe (un carattere del font mono e' largo circa 0.6 volte la sua altezza)
+  // - "oneLineFont" = la grandezza con cui la frase sta su una riga sola
+  // quando la torta verrebbe schiacciata, il testo si rimpicciolisce da twoLineFont verso oneLineFont:
+  // piu' piccolo e', meno righe gli servono, e alla fine ne basta una. Cosi' la legenda si abbassa e la torta resta grande
+  let textRoom = panelWidthNow - 2 * sidePadNow - indent - dot - dotGap - 4; // 4 = i bordi del riquadro
+  let itemGap = panelRel(legendItemGap, 5, 12);
+  let twoLineFont = constrain(min(legendFontSize * panelHeightNow, textRoom / (legendTextWidth * 0.6)), legendMinFont, 16);
+  let oneLineFont = max(textRoom / (legendOneLineChars * 0.6), legendMinFont);
+
+  let legendH = 4 * (2 * twoLineFont * 1.05) + 3 * itemGap; // altezza della legenda con il testo su due righe
+  let pieRoom = panelHeightNow - panelAboveRoom - pieMT - pieMB - legendH - panelRel(legendBottomPad, 24, 54);
+  let pieWanted = (panelWidthNow - 2 * sidePadNow) * pieWidthShare;
+  let squeeze = constrain((pieWanted - pieRoom) / (pieWanted * 0.5), 0, 1); // 0 = la torta ha tutto lo spazio, 1 = e' schiacciata del tutto
+  let fontSize = round(lerp(twoLineFont, min(oneLineFont, twoLineFont), squeeze) * 10) / 10;
+
+  select('.gdp-legend').style('margin-left', indent + 'px');
+  select('.gdp-legend').style('gap', itemGap + 'px');
   for (let i = 0; i < legendDots.length; i++) {
     legendDots[i].style('flex', '0 0 ' + dot + 'px');
     legendDots[i].style('width', dot + 'px');
     legendDots[i].style('height', dot + 'px');
   }
   for (let i = 0; i < legendTexts.length; i++) {
-    legendTexts[i].style('font-size', panelRel(legendFontSize, 11, 16) + 'px');
+    legendTexts[i].style('font-size', fontSize + 'px');
     legendTexts[i].style('line-height', '1.05');
-    legendTexts[i].style('max-width', legendTextWidth + 'ch');
+    legendTexts[i].style('max-width', 'none'); // va a capo solo quando finisce lo spazio, non a un numero fisso di caratteri
     legendTexts[i].style('white-space', 'normal');
   }
-  selectAll('.gdp-legend-item').forEach(function (item) { item.style('gap', panelRel(legendDotGap, 8, 14) + 'px'); });
+  selectAll('.gdp-legend-item').forEach(function (item) { item.style('gap', dotGap + 'px'); });
 }
 
 // scrive didascalia e legenda per l'anno scelto
@@ -754,7 +780,7 @@ function updatePanel() {
 // lato del canvas della torta: larghezza interna del riquadro, ma mai più alto dello spazio
 // che resta tra didascalia e legenda (la scatola pieBox lo prende da sola, vedi .gdp-pie in style.css), tra 90 e 420 pixel
 function pieSize() {
-  let wanted = (panel.elt.clientWidth - 2 * legendSidePad) * pieWidthShare; // larghezza interna = stessi margini laterali del testo
+  let wanted = (panel.elt.clientWidth - 2 * sidePadNow) * pieWidthShare; // larghezza interna = stessi margini laterali del testo
   let room = pieBox.elt.clientHeight; // clientHeight: p5 non ha un equivalente
   return round(constrain(min(wanted, room), 90, 460));
 }
