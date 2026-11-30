@@ -11,21 +11,21 @@
   <script src="country.js"></script>
 </head>
 <body class="country-page">
+
   <!-- freccia indietro + nome paese + bottoni -->
   <header>
   <div class="title-row">
-    <a class="back-arrow" href="index.html" aria-label="Back" onclick="sessionStorage.setItem('skipIntro', '1')"> <!-- dice all'index di non rifare l'intro -->
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter">
-        <path d="M21 12H4M11 5l-7 7 7 7"/>
-      </svg>
+    <a class="back-arrow" href="index.html" aria-label="Back">
+        <span>&#10132;</span>
     </a>
     <h1 id="countryName">PAY DAY</h1>
   </div>
+
   <div class="toolbar">
     <button class="pill-button" onclick="methodologyDialog.showModal()">METHODOLOGY</button>
-    <button class="pill-button" onclick="teamDialog.showModal()">TEAM</button>
+    <a class="pill-button" href="team.html">TEAM</a>
   </div>
-</header>
+  </header>
 
   <h2 class="detail-title">AVERAGE INCOME <br/> BY PERCENTILE GROUPS</h2>
   <p class="detail-sub" id="subtitle"></p>
@@ -71,11 +71,18 @@
       <li>Use the left / right arrow keys or the year bar to change year, or click the current year and type one.</li>
     </ul>
   </dialog>
+  
+<!--freccia per tornare indietro-->
+  <script>
+    document.querySelector('.back-arrow').addEventListener('click', function (e) {
+      //se c'è una pagina precedente nella cronologia torna lì
+      if (history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+      //altrimenti si ricarica index
+    });
+  </script>
 
-  <dialog id="teamDialog" onclick="if (event.target == this) this.close()">
-    <form method="dialog"><button class="close-button">x</button></form>
-    <h3>Team</h3>
-    <p>TODO: inserire nomi e ruoli del team</p>
-  </dialog>
 </body>
 </html>
