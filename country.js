@@ -882,9 +882,8 @@ function updatePanel() {
 // lato del canvas della torta: larghezza interna del riquadro, ma mai più alto dello spazio
 // che resta tra didascalia e legenda (la scatola pieBox lo prende da sola, vedi .gdp-pie in style.css), tra 90 e 420 pixel
 function pieSize() {
-  // size() senza numeri restituisce larghezza e altezza attuali (con i bordi): dalla larghezza si tolgono i 4px dei bordi del riquadro
-  let wanted = (panel.size().width - 4 - 2 * sidePadNow) * pieWidthShare; // larghezza interna = stessi margini laterali del testo
-  let room = pieBox.size().height;
+  let wanted = (panel.elt.clientWidth - 2 * sidePadNow) * pieWidthShare; // larghezza interna = stessi margini laterali del testo
+  let room = pieBox.elt.clientHeight; // clientHeight: p5 non ha un equivalente
   return round(constrain(min(wanted, room), 90, 460));
 }
 
