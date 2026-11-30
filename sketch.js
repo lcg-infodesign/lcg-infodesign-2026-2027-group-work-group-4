@@ -82,7 +82,7 @@ let space = 6; // larghezza dello spazio di un paese
 
 // interazione
 let hoverCountry = -1; // paese sotto il mouse (-1 = nessuno)
-let searchText = '';   // testo scritto nella ricerca (in minuscolo)
+let searchText = '';  // testo scritto nella ricerca (in minuscolo)
 
 // pezzi della pagina html (ora sono p5.Element, trovati con select())
 // se serve l'elemento html "vero" si usa .elt (es. searchInput.elt)
@@ -401,7 +401,7 @@ function applyMode() {
   setActive(timesButton, metric == 'times');
 }
 
-// c'è una finestra aperta (intro, METHODOLOGY o TEAM)?
+// c'è una finestra aperta (intro o TEAM)?
 // select() accetta qualsiasi selettore css, anche 'dialog[open]'
 function dialogIsOpen() {
   return select('dialog[open]') != null || introIsOpen();
@@ -619,18 +619,23 @@ function drawCountry(i) {
     circle(x, richY, marker + 1);
   } else {
     // l'1% è oltre il massimo: la linea continua tratteggiata (il valore lo scrive drawCutLabel, dopo tutti i paesi)
-    // (drawingContext è il canvas "grezzo" del browser: p5 non ha un comando per il tratteggio)
+    // (p5 non ha un comando per il tratteggio: lo facciamo con tanti trattini, vedi dashedLine)
     strokeWeight(lineWeight);
     noFill();
-    drawingContext.setLineDash([3, 3]); // tratteggio
-    line(x, richY, x, richY - 26 - cutLevel[i] * cutStep);
-    drawingContext.setLineDash([]);     // torna alla linea piena
+    dashedLine(x, richY, richY - 26 - cutLevel[i] * cutStep);
   }
 
   // estremo basso: pallino pieno, disegnato per ultimo così sta sopra la linea
   noStroke();
   fill(colorText);
   circle(x, poorY, marker + 1);
+}
+
+// linea verticale tratteggiata da y1 (in basso) a y2 (in alto): trattini di 3px, poi 3px di vuoto
+function dashedLine(x, y1, y2) {
+  for (let y = y1; y > y2; y -= 6) {
+    line(x, y, x, max(y - 3, y2)); // max: l'ultimo trattino non supera la fine della linea
+  }
 }
 
 // valore di una linea tagliata, scritto sopra la sua linea tratteggiata
@@ -772,22 +777,33 @@ function changeYear(newIndex) {
 }
 
 // click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
+// Invio ed Esc li gestisce keyPressed, il click fuori lo gestisce mousePressed (qui sotto)
 function editYear() {
   if (select('#yearInput') != null) return; // la casella è già aperta
-  // onkeydown e onblur scrivono direttamente nell'html: p5 non ha comandi per i tasti e per l'uscita dal focus di una casella
-  select('.year-number').html('<input id="yearInput" class="year-input" maxlength="4" inputmode="numeric" placeholder="' + years[yearIndex] + '" onkeydown="yearInputKey(event)" onblur="drawYearBar()">');
-  select('#yearInput').elt.focus(); // p5 non ha focus(): serve l'elemento html vero
+  let number = select('.year-number');
+  number.html(''); // toglie il numero
+
+  // createInput() al posto dell'html scritto a mano: .id, .addClass e .attribute mettono le stesse cose di prima
+  let box = placeInYearBar(createInput(''), number);
+  box.id('yearInput');
+  box.addClass('year-input');
+  box.attribute('maxlength', '4');
+  box.attribute('inputmode', 'numeric');
+  box.attribute('placeholder', str(years[yearIndex]));
+  box.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
 }
 
-// tasti premuti dentro la casella dell'anno
-function yearInputKey(event) {
-  if (event.key == 'Escape') drawYearBar(); // annulla: torna al numero
-  if (event.key != 'Enter') return;
-
-  let typed = select('#yearInput').value().trim(); // value() di p5 al posto di event.target.value; trim() di p5 non esiste in p5 v2
+// Invio dentro la casella dell'anno: va a quell'anno, se esiste (chiamata da keyPressed)
+function submitYear() {
+  let typed = select('#yearInput').value().trim(); // trim() di p5 non esiste in p5 v2
   let found = years.indexOf(int(typed)); // -1 se l'anno non c'è (per esempio 1999)
   if (isYearText(typed) && found >= 0) changeYear(found);
   else drawYearBar(); // anno non valido: torna al numero
+}
+
+// click fuori dalla casella dell'anno: la casella si chiude (event.target è l'elemento su cui hai cliccato)
+function mousePressed(event) {
+  if (select('#yearInput') != null && event.target.id != 'yearInput') drawYearBar();
 }
 
 // true se il testo è un numero intero scritto bene, per esempio "2015"
@@ -796,10 +812,18 @@ function isYearText(text) {
   return str(int(text)) == text;
 }
 
-// frecce della tastiera (non se c'è una finestra aperta o se stai scrivendo nella ricerca o nella casella dell'anno)
-// document.activeElement è l'elemento html "vero", quindi si confronta con searchInput.elt
+// tastiera: ENTER ed ESCAPE sono costanti di p5, da confrontare con keyCode
 function keyPressed() {
-  if (dialogIsOpen() || document.activeElement == searchInput.elt || select('#yearInput') != null) return;
+  // casella dell'anno aperta: Invio per andarci, Esc per annullare
+  if (select('#yearInput') != null) {
+    if (keyCode == ENTER) submitYear();
+    if (keyCode == ESCAPE) drawYearBar();
+    return;
+  }
+
+  // frecce: cambiano anno (non se c'è una finestra aperta o se stai scrivendo nella ricerca)
+  // document.activeElement è l'elemento html "vero", quindi si confronta con searchInput.elt
+  if (dialogIsOpen() || document.activeElement == searchInput.elt) return;
   if (key == 'ArrowLeft') changeYear(yearIndex - 1);
   if (key == 'ArrowRight') changeYear(yearIndex + 1);
 }
