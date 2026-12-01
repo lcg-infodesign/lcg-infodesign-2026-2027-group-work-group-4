@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PAY DAY - team</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="team-page">
+  <!-- freccia indietro + titolo (stessa intestazione delle altre pagine) -->
+  <header>
+    <div class="title-row">
+      <a class="back-arrow" href="index.html" aria-label="Back">
+        <img src="illustration/arrow.svg" alt="">
+      </a>
+      <h1>TEAM</h1>
+    </div>
+    
+    <div class= "toolbar">
+      <a class="pill-button" href="methodology.html">METHODOLOGY</a>
+      <a class="pill-button" href="index.html" onclick="sessionStorage.setItem('skipIntro', '1')">PAY DAY</a>
+    </div>
+  </header>
+
+  <h2 class="detail-title">THE PEOPLE BEHIND PAY DAY</h2>
+
+  <!-- 7 card: per ogni persona modifica nome, ruolo e descrizione (e il file in assets/).
+       Ogni <img> ha le sue regolazioni nello style: --s = grandezza (1 = normale), --x = sposta a destra (+) o sinistra (-),
+       --y = sposta in giu (+) o in su (-). Il disegno cresce restando appoggiato al fondo della card. -->
+  <section class="team-grid">
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 0px; --y: 3px" src="illustration/xander.svg" alt="Xander Batangantang"></div>
+      <figcaption class="member-name">Xander Batangantang</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 0px; --y: 3px" src="illustration/lodo.svg" alt="Lodovico Chiaveri"></div>
+      <figcaption class="member-name">Lodovico Chiaveri</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 0px; --y: 5px" src="illustration/giulia.svg" alt="Giulia Onorato"></div>
+      <figcaption class="member-name">Giulia Onorato</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 4px; --y: 0px" src="illustration/alice.svg" alt="Alice Pogutz"></div>
+      <figcaption class="member-name">Alice Pogutz</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 3px; --y: 6px" src="illustration/fiorella.svg" alt="Fiorella Sabangan"></div>
+      <figcaption class="member-name">Fiorella Sabangan</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 0px; --y: 4px" src="illustration/silvia.svg" alt="Silvia Yang"></div>
+      <figcaption class="member-name">Silvia Yang</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+    <figure class="team-member">
+      <div class="team-card"><img style="--s: 1; --x: 0px; --y: 3px" src="illustration/giorgia.svg" alt="Giorgia Zecchinello"></div>
+      <figcaption class="member-name">Giorgia Zecchinello</figcaption>
+      <p class="member-role">Role</p>
+      <p class="member-bio">Short description:</p>
+    </figure>
+  </section>
+
+
+  <!--freccia per tornare indietro-->
+  <script>
+    document.querySelector('.back-arrow').addEventListener('click', function (e) {
+      //se c'è una pagina precedente nella cronologia torna lì
+      if (history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+      //altrimenti si ricarica index
+    });
+  </script>
+
+</body>
+</html>

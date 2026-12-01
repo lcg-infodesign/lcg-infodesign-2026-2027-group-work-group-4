@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAY DAY - methodology</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+</head>
+<body class="text-page">
+  <header>
+    <div class="title-row">
+      <a class="back-arrow" href="index.html" aria-label="Back">
+        <img src="illustration/arrow.svg" alt="">
+      </a>
+      <h1>METHODOLOGY</h1>
+    </div>
+
+    <div class= "toolbar">
+      <a class="pill-button" href="team.html">TEAM</a>
+      <a class="pill-button" href="index.html" onclick="sessionStorage.setItem('skipIntro', '1')">PAY DAY</a>
+    </div>
+  </header>
+
+  <main>
+    <h2>WHAT IS THE WORLD INEQUALITY DATABASE?</h2>
+    <p>Rude
+      Guten Morgen, guten Morgen
+      Guten Morgen, Sonnenschein
+      Diese Nacht blieb Dir verborgen
+      Doch Du darfst nicht traurig sein
+      Guten Morgen Sonnenschein
+      Nein du darfst nicht traurig sein
+      Guten Morgen, Sonnenschein
+      Weck mich auf und komm herein
+    </p>
+
+    <h3>ANOTHER PARAGRAPH</h3>
+    <p>
+      Alles kannst Du ja sehen
+      Auf dieser Erde, auf dieser Erde
+      Doch nun ist es geschehen
+      Dass ich auch ohne Dich glücklich werde
+      Die allerschönsten Stunden
+      In meinem Leben, in meinem Leben
+      Hab' ich heut' Nacht gefunden
+      Du hast geschlafen, so ist das eben
+    </p>
+
+  </main>
+
+  <!--freccia per tornare indietro-->
+  <script>
+    document.querySelector('.back-arrow').addEventListener('click', function (e) {
+      //se c'è una pagina precedente nella cronologia torna lì
+      if (history.length > 1) {
+        e.preventDefault();
+        history.back();
+      }
+      //altrimenti si ricarica index
+    });
+  </script>
+
+</body>
+</html>
