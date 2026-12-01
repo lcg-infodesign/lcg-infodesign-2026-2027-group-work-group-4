@@ -258,7 +258,7 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 .intro-seen #intro { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility 0s .6s; }
 
 .intro-title { font: 900 clamp(56px, 11vw, 132px) var(--title); line-height: 1; animation: intro-rise .8s cubic-bezier(.2, .8, .2, 1) both; }
-.intro-sub { max-width: 460px; margin: 18px 0 0; font: 500 15px/1.5 'Geist Mono', monospace; animation: intro-rise .8s .15s cubic-bezier(.2, .8, .2, 1) both; }
+.intro-sub { max-width: 700px; margin: 18px 0 0; font: 500 15px/1.5 'Geist Mono', monospace; animation: intro-rise .8s .15s cubic-bezier(.2, .8, .2, 1) both; }
 
 /* le 12 linee come nel grafico dell'index: pallino pieno in basso, cerchio vuoto in alto, linea in mezzo */
 /* salgono e scendono in continuo, senza mai sparire: il movimento lo fa lo script in index.html; qui l'altezza (--h) e' solo quella di partenza se lo script non gira; sullo sfondo le linee sottili della griglia */
