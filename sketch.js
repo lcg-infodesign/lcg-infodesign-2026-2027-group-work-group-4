@@ -178,6 +178,10 @@ function readData(lines) {
   for (let n = 1; n < lines.length; n++) { // si parte da 1: la riga 0 è l'intestazione
     if (lines[n] == '') continue;
 
+    // la Santa Sede (Holy See / Vaticano) non ha dati e lasciava un buco tra Grecia e Ungheria: la saltiamo
+    let lower = lines[n].toLowerCase();
+    if (lower.includes('holy see') || lower.includes('vatican')) continue;
+
     // mette i valori della riga in una scatola con i nomi delle colonne
     // così possiamo scrivere row.year invece di contare le colonne
     let fields = lines[n].split(';');
