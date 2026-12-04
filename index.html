@@ -44,18 +44,11 @@
   <div id="scrollBox">
     <div id="chartBox"></div>
 
-    <button class="info-button">i</button>
-    <div class="info-box" id="infoBox">
-      <p>Each country is a line between two groups: the poorest 50% (filled dot) and the richest 1% (empty circle). The <b>length of the line is the income gap</b>: <b>Income gap = Top 1% − Bottom 50%</b>. Use the two buttons at the top to switch between the <b>income in USD</b> and the <b>multiplier</b>: in the multiplier view the poorest 50% is always 1x and the line shows <b>how many times</b> the top 1% earns more (<b>Top 1% ÷ Bottom 50%</b>). Hover a country for details, click it to open the country page.</p>
-      <p style="display:flex; align-items:center; gap:10px;">
-        <svg width="24" height="56" viewBox="0 0 24 56" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 8V47"/><circle cx="12" cy="7" r="4.5" fill="var(--bg)"/><circle cx="12" cy="49" r="4.5" fill="currentColor" stroke="none"/></svg>
-        <span>the longer the line, the bigger the distance between the two groups</span>
-      </p>
-      <button id="infoClose">Close</button>
-    </div>
     <div class="mode-toggle">
       <button class="mode-button active" id="timesButton">MULTIPLIER (TIMES)</button>
       <button class="mode-button" id="usdButton">AVERAGE INCOME (USD)</button>
+      <!-- breve spiegazione della metrica scelta: il testo lo cambia applyMode in sketch.js -->
+      <p class="mode-desc" id="modeDesc"></p>
     </div>
   </div>
 
