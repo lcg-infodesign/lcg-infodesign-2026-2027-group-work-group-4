@@ -36,7 +36,13 @@
   </div>
   </header>
 
-  <h2 class="detail-title">AVERAGE INCOME <br/> BY PERCENTILE GROUPS</h2>
+  <!-- stessi bottoni dell'index: la scelta (MULTIPLIER / USD) passa da una pagina all'altra; country.js cambia la spiegazione -->
+  <div class="mode-toggle detail-toggle">
+    <button class="mode-button" id="timesButton">MULTIPLIER (TIMES)</button>
+    <button class="mode-button" id="usdButton">AVERAGE INCOME (USD)</button>
+    <p class="mode-desc" id="modeDesc"></p>
+  </div>
+
   <p class="detail-sub" id="subtitle"></p>
 
   <!-- il canvas di p5 finisce dentro #chartBox -->

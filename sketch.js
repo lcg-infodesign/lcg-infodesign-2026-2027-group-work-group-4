@@ -2,14 +2,20 @@
 
 let csvPath = 'assets/wid_panel_2000_2024.csv';
 
-// i 6 continenti: nome nel csv, nome sotto il grafico (\n = vai a capo), colore scuro e colore chiaro
+// colore del grafico: uno per metrica (linea e pallino pieno); il cerchio in alto ne è la versione chiara
+let metricColors = {
+  times: '#69A2B0', // multiplier
+  usd: '#E05263'    // average income
+};
+
+// i 6 continenti: nome nel csv e nome sotto il grafico (\n = vai a capo); i paesi sono raggruppati per continente
 let continents = [
-  { key: 'Africa',        label: 'AFRICA',         color: '#8A5A1E', light: '#FFE3BE' },
-  { key: 'Asia',          label: 'ASIA',           color: '#D9532B', light: '#FFBF94' },
-  { key: 'Europe',        label: 'EUROPE',         color: '#2B3A8C', light: '#E7ECFF' },
-  { key: 'North America', label: 'NORTH\nAMERICA', color: '#4A8F3C', light: '#E3F5E1' },
-  { key: 'South America', label: 'SOUTH\nAMERICA', color: '#B0309A', light: '#FFDEF4' },
-  { key: 'Oceania',       label: 'OCEANIA',        color: '#5B2A9A', light: '#F3DBFF' }
+  { key: 'Africa',        label: 'AFRICA' },
+  { key: 'Asia',          label: 'ASIA' },
+  { key: 'Europe',        label: 'EUROPE' },
+  { key: 'North America', label: 'NORTH\nAMERICA' },
+  { key: 'South America', label: 'SOUTH\nAMERICA' },
+  { key: 'Oceania',       label: 'OCEANIA' }
 ];
 
 let marginLeft = 74;   
@@ -62,6 +68,11 @@ let metricAxes = {
     legend: ['BOTTOM 50% (1x)', 'TOP 1%', 'MULTIPLIER']
   }
 };
+// spiegazione scritta accanto ai bottoni: cambia con la metrica scelta
+let metricDescriptions = {
+  times: 'How many times more the top 1% earns than the bottom 50% (always 1x).',
+  usd: 'Average post-tax income of the top 1% and the bottom 50%, in USD.'
+};
 let currentAxis = metricAxes.times; // l'asse della metrica scelta (deve essere quello di metric)
 
 // dati
@@ -87,7 +98,7 @@ let searchText = '';  // testo scritto nella ricerca (in minuscolo)
 // pezzi della pagina html (ora sono p5.Element, trovati con select())
 // se serve l'elemento html "vero" si usa .elt (es. searchInput.elt)
 let tooltip, searchBox, searchInput, searchButton, yearBar, scrollBox, usdButton, timesButton;
-let infoButton, infoPanel, infoClose, exploreButton; // bottone "i", riquadro introduttivo, il suo "Close" e il bottone EXPLORE
+let modeDesc, exploreButton; // spiegazione accanto ai bottoni della metrica, e il bottone EXPLORE
 
 // --- 2. SETUP E LETTURA DEI DATI ---
 // "async" + "await": setup aspetta che il csv sia caricato
@@ -104,15 +115,14 @@ async function setup() {
   scrollBox = select('#scrollBox');
   usdButton = select('#usdButton');
   timesButton = select('#timesButton');
-  infoButton = select('.info-button');
-  infoPanel = select('#infoBox');
-  infoClose = select('#infoClose');
+  modeDesc = select('#modeDesc');
+  try { // metrica scelta in precedenza (anche nella pagina del paese): se manca si parte da 'times'
+    let saved = sessionStorage.getItem('metric');
+    if (saved == 'usd' || saved == 'times') metric = saved;
+  } catch (e) {}
   exploreButton = select('.explore-button');
 
   // .mouseClicked(funzione) al posto degli onclick scritti in index.html (scatta al click, come l'onclick di prima)
-  // .hide() e .show() al posto di style.display = 'none' / 'block'
-  infoButton.mouseClicked(function () { infoPanel.addClass('open'); infoButton.hide(); });
-  infoClose.mouseClicked(function () { infoPanel.removeClass('open'); infoButton.show(); });
   exploreButton.mouseClicked(enterSite);
 
   let lines = await loadStrings(csvPath);
@@ -130,11 +140,10 @@ async function setup() {
   if (timesButton) timesButton.mousePressed(function () { setMetric('times'); });
 
   // bottone lente: apre o chiude la ricerca
-  searchButton.mousePressed(function () {
+  searchButton.mousePressed(function (event) {
+    event.preventDefault(); // senza questo il browser dà il focus al bottone e ti toglie quello della casella appena aperta
     if (searchBox.hasClass('open')) {
-      searchInput.value('');
-      searchText = '';
-      searchBox.removeClass('open');
+      closeSearch();
     } else {
       searchBox.addClass('open');
       searchInput.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
@@ -145,6 +154,13 @@ async function setup() {
   searchInput.input(function () { 
     searchText = searchInput.value().trim().toLowerCase(); // trim() di p5 non esiste in p5 v2, e toLowerCase non ha equivalenti
   });
+}
+
+// chiude la ricerca: svuota la casella, toglie l'evidenziazione dei paesi e la casella torna chiusa
+function closeSearch() {
+  searchInput.value('');
+  searchText = '';
+  searchBox.removeClass('open');
 }
 
 // quando la finestra cambia dimensione, il grafico si adatta
@@ -388,6 +404,7 @@ function formatCut(v) {
 // cambia metrica (chiamata dai due bottoni)
 function setMetric(name) {
   metric = name;
+  try { sessionStorage.setItem('metric', name); } catch (e) {}   // la ricorda anche la pagina del paese (e il ritorno qui)
   applyMode();
 }
 
@@ -403,6 +420,7 @@ function applyMode() {
   currentAxis = metricAxes[metric];
   setActive(usdButton, metric == 'usd');
   setActive(timesButton, metric == 'times');
+  if (modeDesc) modeDesc.html(metricDescriptions[metric]);
 }
 
 // c'è una finestra aperta (intro o TEAM)?
@@ -584,7 +602,9 @@ function drawGrid() {
     noStroke();
     fill('#25241B');
     textAlign(RIGHT, CENTER);
+    textSize(13);        // numeri dell'asse: un po' piu' grandi (normale, non grassetto)
     text(currentAxis.ticks[k].label, marginLeft - 14, y);
+    textSize(11);
   }
 }
 
@@ -595,7 +615,7 @@ function drawCountry(i) {
   let faded = somethingHighlighted && highlighted == false; // sfumato se è evidenziato un altro paese
 
   // colore: aggiungendo '40' alla fine di '#RRGGBB' diventa quasi trasparente
-  let colorText = continents[countries[i].continent].color;
+  let colorText = metricColors[metric];
   if (faded) colorText = colorText + '40';
 
   // spessore della linea e grandezza dei pallini (più grandi se evidenziato)
@@ -615,10 +635,11 @@ function drawCountry(i) {
   line(x, poorY, x, richY);
 
   if (isCut(i) == false) {
-    // estremo alto: cerchio vuoto, riempito con il colore chiaro del continente
+    // estremo alto: cerchio vuoto, riempito con il colore chiaro della metrica
+    // (il colore della metrica mescolato all'80% con lo sfondo)
     strokeWeight(1.5);
-    let lightColor = continents[countries[i].continent].light;
-    if (faded) fill(lerpColor(color(lightColor), color('#FFFCF2'), 0.75)); // sfumato ma non trasparente
+    let lightColor = lerpColor(color(metricColors[metric]), color('#FFFCF2'), 0.8);
+    if (faded) fill(lerpColor(lightColor, color('#FFFCF2'), 0.75)); // sfumato ma non trasparente
     else fill(lightColor);
     circle(x, richY, marker + 1);
   } else {
@@ -663,7 +684,7 @@ function drawCutLabel(i) {
 // legenda in alto a destra: pallino = 50% più povero, cerchio vuoto = 1% più ricco, linea = income gap
 function drawLegend() {
   push(); // push e pop: le modifiche qui dentro non escono dalla funzione
-  textSize(11);
+  textSize(14); // come il testo accanto ai bottoni
   textAlign(LEFT, CENTER);
 
   let y = marginTop + 14;
@@ -672,27 +693,27 @@ function drawLegend() {
 
   // larghezza totale della legenda (icona + testo, per ogni voce), per allinearla a destra
   let total = 0;
-  for (let k = 0; k < items.length; k++) total += 18 + textWidth(items[k]);
+  for (let k = 0; k < items.length; k++) total += 22 + textWidth(items[k]);
   total += gapBetween * (items.length - 1);
 
   let x = width - marginRight - total;
   for (let k = 0; k < items.length; k++) {
-    let cx = x + 6; // centro dell'icona
+    let cx = x + 7; // centro dell'icona
     stroke('#25241B');
     strokeWeight(1.5);
 
-    if (k == 0) { fill('#25241B'); noStroke(); circle(cx, y, 9); }
-    if (k == 1) { fill('#FFFCF2'); circle(cx, y, 9); }
+    if (k == 0) { fill('#25241B'); noStroke(); circle(cx, y, 11); }
+    if (k == 1) { fill('#FFFCF2'); circle(cx, y, 11); }
     if (k == 2) {
-      line(cx, y - 8, cx, y + 8);
-      line(cx - 4, y - 8, cx + 4, y - 8);
-      line(cx - 4, y + 8, cx + 4, y + 8);
+      line(cx, y - 10, cx, y + 10);
+      line(cx - 4, y - 10, cx + 4, y - 10);
+      line(cx - 4, y + 10, cx + 4, y + 10);
     }
 
     noStroke();
     fill('#25241B');
-    text(items[k], x + 18, y);
-    x += 18 + textWidth(items[k]) + gapBetween;
+    text(items[k], x + 22, y);
+    x += 22 + textWidth(items[k]) + gapBetween;
   }
   pop();
 }
@@ -780,7 +801,7 @@ function changeYear(newIndex) {
 }
 
 // click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
-// Invio ed Esc li gestisce keyPressed, il click fuori lo gestisce mousePressed (qui sotto)
+// Invio ed Esc li ascolta la casella stessa (non dipendono dalla versione di p5), il click fuori lo gestisce mousePressed (qui sotto)
 function editYear() {
   if (select('#yearInput') != null) return; // la casella è già aperta
   let number = select('.year-number');
@@ -793,36 +814,49 @@ function editYear() {
   box.attribute('maxlength', '4');
   box.attribute('inputmode', 'numeric');
   box.attribute('placeholder', str(years[yearIndex]));
+
+  // si possono scrivere solo cifre
+  box.elt.addEventListener('input', function () {
+    box.elt.value = box.elt.value.replace(/\D/g, '');
+  });
+  // Invio: vai all'anno; Esc: annulla
+  box.elt.addEventListener('keydown', function (e) {
+    if (e.key == 'Enter') { e.preventDefault(); submitYear(); }
+    if (e.key == 'Escape') { e.preventDefault(); drawYearBar(); }
+  });
   box.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
 }
 
-// Invio dentro la casella dell'anno: va a quell'anno, se esiste (chiamata da keyPressed)
+// Invio dentro la casella dell'anno: va a quell'anno, se esiste
 function submitYear() {
-  let typed = select('#yearInput').value().trim(); // trim() di p5 non esiste in p5 v2
-  let found = years.indexOf(int(typed)); // -1 se l'anno non c'è (per esempio 1999)
-  if (isYearText(typed) && found >= 0) changeYear(found);
+  let box = select('#yearInput');
+  if (box == null) return;
+  let typed = box.elt.value.trim();
+  let found = isYearText(typed) ? years.indexOf(Number(typed)) : -1; // -1 se l'anno non c'è (per esempio 1999)
+  if (found >= 0) changeYear(found);
   else drawYearBar(); // anno non valido: torna al numero
 }
 
 // click fuori dalla casella dell'anno: la casella si chiude (event.target è l'elemento su cui hai cliccato)
+// i bottoni della barra anni li lasciamo stare: il loro click ridisegna già la barra (se la togliessimo adesso il click andrebbe perso)
 function mousePressed(event) {
-  if (select('#yearInput') != null && event.target.id != 'yearInput') drawYearBar();
+  // click fuori dalla ricerca: la casella si chiude e il grafico torna come prima (closest cerca #searchBox risalendo dall'elemento cliccato)
+  if (searchBox != null && searchBox.hasClass('open') && event.target.closest('#searchBox') == null) closeSearch();
+
+  if (select('#yearInput') == null) return;
+  if (event.target.id == 'yearInput' || event.target.closest('.year-button, .year-arrow')) return;
+  drawYearBar();
 }
 
-// true se il testo è un numero intero scritto bene, per esempio "2015"
-// int() di p5 legge il numero, str() lo riscrive: se il testo torna uguale era fatto solo di cifre ("2015abc" no, "" no)
+// true se il testo è un anno di 4 cifre, per esempio "2015"
 function isYearText(text) {
-  return str(int(text)) == text;
+  return /^\d{4}$/.test(text);
 }
 
-// tastiera: ENTER ed ESCAPE sono costanti di p5, da confrontare con keyCode
+// tastiera
 function keyPressed() {
   // casella dell'anno aperta: Invio per andarci, Esc per annullare
-  if (select('#yearInput') != null) {
-    if (keyCode == ENTER) submitYear();
-    if (keyCode == ESCAPE) drawYearBar();
-    return;
-  }
+  if (select('#yearInput') != null) return; // Invio ed Esc li gestisce la casella (vedi editYear)
 
   // frecce: cambiano anno (non se c'è una finestra aperta o se stai scrivendo nella ricerca)
   // document.activeElement è l'elemento html "vero", quindi si confronta con searchInput.elt
