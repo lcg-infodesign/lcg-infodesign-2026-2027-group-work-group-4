@@ -7,6 +7,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 
+  <!-- intro: parte a ogni caricamento o refresh della pagina, ma NON quando torni dalle pagine dei paesi -->
+  <!-- ('skipIntro' lo lascia la freccia indietro di country.html; poi ci sono i bottoni avanti/indietro del browser) -->
+  <!-- la classe 'intro-seen' sull'html la mette qui, prima che la pagina venga disegnata, così non lampeggia -->
+  <script>
+    try {
+      let nav = performance.getEntriesByType('navigation')[0];
+      let comingBack = sessionStorage.getItem('skipIntro') || (nav && nav.type == 'back_forward');
+      sessionStorage.removeItem('skipIntro'); // serve una volta sola: al prossimo refresh l'intro riparte
+      if (comingBack) document.documentElement.classList.add('intro-seen');
+    } catch (e) {}
+  </script>
+
   <script src="libraries/p5.min.js"></script>
   <script src="libraries/p5.sound.min.js"></script>
   <script src="sketch.js"></script>
@@ -17,18 +29,28 @@
     <h1>PAY DAY</h1>
     <div class="toolbar">
       <div id="searchBox">
-        <input id="searchInput" placeholder="Country...">
-        <button class="round-button" id="searchButton">search</button>
+        <input id="searchInput" placeholder="Country..." list="countryList" autocomplete="off">
+        <datalist id="countryList"></datalist> 
+        <button class="round-button" id="searchButton" aria-label="search">
+        <span>&#8981;</span>
+      </button>
       </div>
-      <button class="pill-button" onclick="methodologyDialog.showModal()">METHODOLOGY</button>
-      <button class="pill-button" onclick="teamDialog.showModal()">TEAM</button>
+      <a class="pill-button" href="methodology.html">METHODOLOGY</a>
+      <a class="pill-button" href="team.html">TEAM</a>
     </div>
   </header>
 
-  <p class="intro">For every country: the average post-tax income of the bottom 50% (lower dot) and of the top 1% (top dot).<br>Click a country for details.</p>
+  <!-- il canvas di p5 finisce dentro #chartBox -->
+  <div id="scrollBox">
+    <div id="chartBox"></div>
 
-  <!-- il canvas di p5 finisce dentro #chartBox; #scrollBox lo fa scorrere in orizzontale -->
-  <div id="scrollBox"><div id="chartBox"></div></div>
+    <div class="mode-toggle">
+      <button class="mode-button active" id="timesButton">MULTIPLIER (TIMES)</button>
+      <button class="mode-button" id="usdButton">AVERAGE INCOME (USD)</button>
+      <!-- breve spiegazione della metrica scelta: il testo lo cambia applyMode in sketch.js -->
+      <p class="mode-desc" id="modeDesc"></p>
+    </div>
+  </div>
 
   <!-- barra degli anni (la riempie drawYearBar nello sketch) -->
   <div id="yearBar"></div>
@@ -36,23 +58,69 @@
   <!-- tooltip: lo muove lo sketch -->
   <div id="tooltip"></div>
 
-  <!-- finestre: si aprono con showModal(), si chiudono con la x, Esc o un click fuori -->
-  <dialog id="methodologyDialog" onclick="if (event.target == this) this.close()">
-    <form method="dialog"><button class="close-button">x</button></form>
-    <h3>Methodology</h3>
-    <p>Each line is one country. For the selected year the <b>lower dot</b> is the average post-tax income (USD) of the poorest 50% (<code>avg_posttax_usd_bottom50</code>) and the <b>upper dot</b> is the average post-tax income of the richest 1% (<code>avg_posttax_usd_top1</code>).</p>
-    <ul>
-      <li>The vertical axis is <b>logarithmic</b> ($100 to ~$7M): every gridline is 10x the one below, so the length of a line is the ratio between top and bottom, not the dollar gap.</li>
-      <li>2000-2024, countries grouped by continent, alphabetical.</li>
-      <li>Hover a line for the country name, click it to open the country specific page.</li>
-      <li>Use the left / right arrow keys or the year bar to change year.</li>
-    </ul>
-  </dialog>
+  <!-- intro: sfondo sfocato con titolo, sottotitolo, 12 barre animate e bottone EXPLORE (si vede una sola volta per sessione) -->
+  <div id="intro" role="dialog" aria-label="Welcome">
+    <div class="intro-title">PAY DAY</div>
+    <p class="intro-sub">How far apart are the richest 1% and the poorest 50% of every country?<br>
+      See the gap, nation by nation, from 2000 to 2024.</p>
 
-  <dialog id="teamDialog" onclick="if (event.target == this) this.close()">
-    <form method="dialog"><button class="close-button">x</button></form>
-    <h3>Team</h3>
-    <p>TODO: inserire nomi e ruoli del team</p>
-  </dialog>
+    <!-- le 12 linee come nel grafico: pallino pieno in basso, cerchio vuoto in alto, in ordine di colore (2 per continente) -->
+    <!-- --h = altezza in pixel, --c = colore scuro del continente, --l = colore chiaro (riempimento del cerchio), --i = ordine di arrivo -->
+    <div class="intro-lines" aria-hidden="true">
+      <span style="--h: 45px;  --c: #8A5A1E; --l: #FFE3BE; --i: 0"></span>
+      <span style="--h: 69px;  --c: #8A5A1E; --l: #FFE3BE; --i: 1"></span>
+      <span style="--h: 66px;  --c: #D9532B; --l: #FFBF94; --i: 2"></span>
+      <span style="--h: 108px;  --c: #D9532B; --l: #FFBF94; --i: 3"></span>
+      <span style="--h: 90px;  --c: #2B3A8C; --l: #E7ECFF; --i: 4"></span>
+      <span style="--h: 132px;  --c: #2B3A8C; --l: #E7ECFF; --i: 5"></span>
+      <span style="--h: 78px;  --c: #4A8F3C; --l: #E3F5E1; --i: 6"></span>
+      <span style="--h: 150px; --c: #4A8F3C; --l: #E3F5E1; --i: 7"></span>
+      <span style="--h: 57px;  --c: #B0309A; --l: #FFDEF4; --i: 8"></span>
+      <span style="--h: 96px;  --c: #B0309A; --l: #FFDEF4; --i: 9"></span>
+      <span style="--h: 72px;  --c: #5B2A9A; --l: #F3DBFF; --i: 10"></span>
+      <span style="--h: 120px;  --c: #5B2A9A; --l: #F3DBFF; --i: 11"></span>
+    </div>
+
+    <button class="explore-button" autofocus>
+      EXPLORE
+    </button>
+  </div>
+
+  <!-- le 12 linee dell'intro: all'inizio spuntano dal basso, poi salgono e scendono per sempre senza mai sparire -->
+  <!-- ogni linea sceglie da sola a caso dove andare e quanto ci mette: nessuna segue un'altra -->
+  <!-- sta qui e non in sketch.js perché deve partire subito, prima che p5 sia pronto (per questo Math.random al posto di random()) -->
+  <script>
+    (function () {
+      let minHeight = 24;    // altezza minima di una linea: mai più bassa, così non sparisce (pallino e cerchio restano staccati)
+      let maxHeight = 150;   // altezza massima
+      function randomBetween(a, b) { return a + Math.random() * (b - a); }
+
+      // chi ha chiesto di ridurre i movimenti vede le linee ferme (altezze di partenza, vedi --h in html)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      // un "tratto" di movimento: la linea va dall'altezza "from" a una nuova altezza a caso, poi ne parte un altro
+      // (element.animate: animazione del browser, senza css; "delay" serve solo al primo tratto)
+      function move(line, from, delay) {
+        let to = Math.round(randomBetween(minHeight, maxHeight));
+        if (from >= minHeight && Math.abs(to - from) < 30) to = from < 90 ? from + 40 : from - 40; // niente tratti troppo corti
+
+        let leg = line.animate(
+          [{ height: from + 'px' }, { height: to + 'px' }],
+          { duration: randomBetween(800, 1500), delay: delay, easing: 'ease-in-out', fill: 'backwards' }
+        );
+        leg.onfinish = function () {
+          line.style.height = to + 'px'; // la linea resta dove è arrivata...
+          leg.cancel();                  // ...e il tratto finito si butta via
+          move(line, to, 0);             // poi parte il successivo
+        };
+      }
+
+      document.querySelectorAll('.intro-lines span').forEach(function (line) {
+        move(line, 0, randomBetween(0, 1.2) * 1000); // il primo tratto parte da zero: la linea spunta dal basso
+      });
+    })();
+  </script>
+
+
 </body>
 </html>
