@@ -118,6 +118,13 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
 }
 .mode-button:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 
+/* ombra dura sotto (e a destra di) ogni bottone, come negli altri riquadri */
+.mode-button { box-shadow: 3px 3px 0 var(--ink); }
+
+/* colore del bottone scelto: un colore per metrica */
+#timesButton.active { background: #354690; color: var(--bg); }
+#usdButton.active   { background: #E05263; color: var(--bg); }
+
 /* barra anni, con linea sopra */
 #yearBar { display: flex; justify-content: space-between; align-items: center; min-height: 66px; padding: 0 60px; border-top: var(--border) solid var(--ink); }
 

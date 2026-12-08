@@ -4,7 +4,7 @@ let csvPath = 'assets/wid_panel_2000_2024.csv';
 
 // colore del grafico: uno per metrica (linea e pallino pieno); il cerchio in alto ne è la versione chiara
 let metricColors = {
-  times: '#69A2B0', // multiplier
+  times: '#354690', // multiplier
   usd: '#E05263'    // average income
 };
 

@@ -55,8 +55,8 @@ let overallAlpha = 100; // trasparenza della linea dell'income medio, da 0 (invi
 // la scelta viene dall'index (sessionStorage) e si puo' cambiare con i due bottoni sotto il titolo
 let metric = 'times';
 let metricDescriptions = {
-  times: 'How many times more each group earns than the bottom 50% (always 1x).',
-  usd: 'Average post-tax income of each group, in USD.'
+  times: 'HOW MANY TIMES MORE EACH GROUP EARNS THAN THE BOTTOM 50% (ALWAYS 1X).',
+  usd: 'AVERAGE POST-TAX INCOME OF EACH GROUP, IN USD.'
 };
 let usdButton, timesButton, modeDesc;
 
