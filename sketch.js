@@ -22,7 +22,7 @@ let marginLeft = 74;
 let marginRight = 40;  
 let marginTop = 16;    
 let marginBottom = 74; 
-let topSpace = 120;    // spazio sopra la linea del 3M: ci stanno le etichette delle barre tagliate (es. "6M")
+let topSpace = 140;    // spazio sopra la linea del 3M: ci stanno le etichette delle barre tagliate (es. "6M")
 
 // DUE METRICHE, cambiabili con il bottone in alto (metric = 'usd' oppure 'times'); la pagina parte con 'times'
 //  usd   = reddito medio post-tax in dollari (la linea è l'income gap)
@@ -98,7 +98,8 @@ let searchText = '';  // testo scritto nella ricerca (in minuscolo)
 // pezzi della pagina html (ora sono p5.Element, trovati con select())
 // se serve l'elemento html "vero" si usa .elt (es. searchInput.elt)
 let tooltip, searchBox, searchInput, searchButton, yearBar, scrollBox, usdButton, timesButton;
-let modeDesc, exploreButton; // spiegazione accanto ai bottoni della metrica, e il bottone EXPLORE
+let modeDesc, exploreButton;
+let searchError; // avviso sotto la ricerca quando nessun paese contiene il testo scritto // spiegazione accanto ai bottoni della metrica, e il bottone EXPLORE
 
 // --- 2. SETUP E LETTURA DEI DATI ---
 // "async" + "await": setup aspetta che il csv sia caricato
@@ -139,27 +140,153 @@ async function setup() {
   if (usdButton) usdButton.mousePressed(function () { setMetric('usd'); });
   if (timesButton) timesButton.mousePressed(function () { setMetric('times'); });
 
-  // bottone lente: apre o chiude la ricerca
+  // bottone lente: apre la casella (e ci mette subito il cursore: si scrive senza cliccarla); con del testo scritto la lente cerca, con la casella vuota la chiude
+  setupSearchMenu();
   searchButton.mousePressed(function (event) {
     event.preventDefault(); // senza questo il browser dà il focus al bottone e ti toglie quello della casella appena aperta
-    if (searchBox.hasClass('open')) {
-      closeSearch();
-    } else {
+    if (searchBox.hasClass('open') == false) {
       searchBox.addClass('open');
       searchInput.elt.focus(); // p5 non ha focus(): serve l'elemento html vero
+    } else if (searchInput.value().trim() != '') {
+      submitSearch();
+    } else {
+      closeSearch();
     }
   });
 
-  // ogni volta che scrivi nella ricerca, salviamo il testo
+  // ogni volta che scrivi nella ricerca: salviamo il testo (evidenzia i paesi nel grafico) e aggiorniamo la finestra dei suggerimenti
   searchInput.input(function () { 
     searchText = searchInput.value().trim().toLowerCase(); // trim() di p5 non esiste in p5 v2, e toLowerCase non ha equivalenti
+    updateSearchMenu();
   });
+}
+
+// i paesi tra cui cercare
+function searchList() {
+  return countries;
+}
+
+// apre il profilo del paese c nell'anno scelto
+function goToCountry(c) {
+  location.href = 'country.html?c=' + c.iso + '&y=' + years[yearIndex];
+}
+
+// FINESTRA DEI SUGGERIMENTI (al posto del menu del browser): la crea setupSearchMenu, sta sotto la casella, stile in .search-menu (style.css)
+let searchMenu;          // la finestra
+let searchMatches = [];  // i paesi che corrispondono al testo scritto, nell'ordine della finestra
+let searchActive = -1;   // voce scelta con le frecce su/giu' (-1 = nessuna)
+
+// crea finestra e avviso, e collega tastiera e click (chiamata una volta, quando la lista dei paesi e' pronta)
+function setupSearchMenu() {
+  // avviso "non e' un paese": nasce nascosto sotto la casella, si mostra con la classe 'visible' (vedi .search-error in style.css)
+  searchError = createDiv('Guten morgen! das ist nicht ein country schatz!').addClass('search-error').parent(searchBox);
+  searchMenu = createDiv('').addClass('search-menu').parent(searchBox);
+
+  // click su una voce: apre quel paese (mousedown + preventDefault: la casella non perde il focus prima del click)
+  searchMenu.elt.addEventListener('mousedown', function (e) {
+    let item = e.target.closest('.search-item');
+    if (item == null) return;
+    e.preventDefault();
+    goToCountry(searchMatches[Number(item.dataset.i)]);
+  });
+  // mouse sopra una voce: diventa quella scelta (cosi' mouse e frecce non ne evidenziano due insieme)
+  searchMenu.elt.addEventListener('mousemove', function (e) {
+    let item = e.target.closest('.search-item');
+    if (item != null) setSearchActive(Number(item.dataset.i), false);
+  });
+
+  // tastiera dentro la casella (la ascolta la casella stessa, non dipende dalla versione di p5)
+  searchInput.elt.addEventListener('keydown', function (e) {
+    if (e.key == 'ArrowDown') { e.preventDefault(); moveSearchActive(1); }
+    if (e.key == 'ArrowUp')   { e.preventDefault(); moveSearchActive(-1); }
+    if (e.key == 'Enter')     { e.preventDefault(); submitSearch(); }
+    if (e.key == 'Escape')    { e.preventDefault(); closeSearch(); }
+  });
+}
+
+// paesi il cui nome contiene il testo: prima quelli che iniziano cosi', poi gli altri, in ordine alfabetico
+function findMatches(text) {
+  let starts = [];
+  let inside = [];
+  for (let c of searchList()) {
+    let name = c.name.toLowerCase();
+    if (name.startsWith(text)) starts.push(c);
+    else if (name.includes(text)) inside.push(c);
+  }
+  let byName = function (a, b) { return a.name.localeCompare(b.name); };
+  return starts.sort(byName).concat(inside.sort(byName));
+}
+
+// aggiorna finestra e avviso con il testo scritto (chiamata a ogni tasto)
+function updateSearchMenu() {
+  let text = searchInput.value().trim().toLowerCase(); // trim() di p5 non esiste in p5 v2, e toLowerCase non ha equivalenti
+  searchActive = -1;
+  searchMatches = (text == '') ? [] : findMatches(text);
+
+  let wrong = (text != '' && searchMatches.length == 0);
+  if (wrong) { searchInput.addClass('no-match'); searchError.addClass('visible'); }
+  else { searchInput.removeClass('no-match'); searchError.removeClass('visible'); }
+
+  if (searchMatches.length == 0) {
+    searchMenu.removeClass('visible');
+    return;
+  }
+
+  // una voce per paese, con la parte scritta in grassetto
+  let html = '';
+  for (let i = 0; i < searchMatches.length; i++) {
+    let name = searchMatches[i].name;
+    let at = name.toLowerCase().indexOf(text);
+    html += '<div class="search-item" data-i="' + i + '">' + name.slice(0, at) + '<b>' + name.slice(at, at + text.length) + '</b>' + name.slice(at + text.length) + '</div>';
+  }
+  searchMenu.html(html);
+  searchMenu.elt.scrollTop = 0;
+  searchMenu.addClass('visible');
+}
+
+// evidenzia la voce i (e, se serve, scorre la finestra per farla vedere)
+function setSearchActive(i, scroll) {
+  searchActive = i;
+  let items = searchMenu.elt.querySelectorAll('.search-item');
+  for (let k = 0; k < items.length; k++) items[k].classList.toggle('active', k == i);
+  if (scroll && items[i]) items[i].scrollIntoView({ block: 'nearest' });
+}
+
+// frecce su/giu': passa alla voce dopo o prima (dall'ultima si torna alla prima)
+function moveSearchActive(step) {
+  let n = searchMatches.length;
+  if (n == 0) return;
+  let next = (searchActive < 0) ? (step > 0 ? 0 : n - 1) : (searchActive + step + n) % n;
+  setSearchActive(next, true);
+}
+
+// Invio o lente con del testo: apre la voce scelta, altrimenti il primo paese della lista; se non c'e' nessun paese, l'avviso
+function submitSearch() {
+  updateSearchMenuIfStale();
+  if (searchMatches.length == 0) {
+    if (searchInput.value().trim() != '') { searchInput.addClass('no-match'); searchError.addClass('visible'); }
+    return;
+  }
+  goToCountry(searchMatches[searchActive >= 0 ? searchActive : 0]);
+}
+
+// la lista dei suggerimenti va ricalcolata solo se e' vuota ma c'e' del testo (per esempio subito dopo aver aperto la casella)
+function updateSearchMenuIfStale() {
+  if (searchMatches.length == 0 && searchInput.value().trim() != '') {
+    let keep = searchActive;
+    updateSearchMenu();
+    searchActive = keep;
+  }
 }
 
 // chiude la ricerca: svuota la casella, toglie l'evidenziazione dei paesi e la casella torna chiusa
 function closeSearch() {
   searchInput.value('');
   searchText = '';
+  searchInput.removeClass('no-match');
+  searchError.removeClass('visible');
+  searchMenu.removeClass('visible');
+  searchMatches = [];
   searchBox.removeClass('open');
 }
 
@@ -310,7 +437,7 @@ function isCut(i) {
 // altezza delle linee tagliate: se due numeri scritti sopra si coprirebbero, quello più grande sta più in alto
 // (0 = livello più basso). si guarda la larghezza vera del testo, quindi "10.7M" ha bisogno di più spazio di "6M"
 let cutLevel = [];
-let cutStep = 12;        // quanto sale ogni livello (pixel)
+let cutStep = 16;        // quanto sale ogni livello (pixel)
 let cutPadding = 6;      // aria tra due numeri vicini (pixel)
 
 function updateCutLevels() {
@@ -325,11 +452,11 @@ function updateCutLevels() {
 
   // quanti livelli ci stanno: dalla linea del massimo (meno 30px di trattino) fino sotto la legenda (che finisce a circa 40px dall'alto)
   // se servono più livelli di questi i numeri più alti si sovrappongono: in quel caso aumenta topSpace
-  let cutMaxLevel = floor(((marginTop + topSpace) - 30 - 40 - 11) / cutStep);
+  let cutMaxLevel = floor(((marginTop + topSpace) - 30 - 40 - 15) / cutStep);
 
   push(); // stesso carattere e grandezza che usa drawCutLabel, per misurare bene
   textFont('Geist Mono');
-  textSize(11);
+  textSize(15);
 
   // ogni numero sale sopra a tutti i numeri più piccoli che toccherebbe (stessa zona in orizzontale)
   let placed = [];
@@ -421,6 +548,10 @@ function applyMode() {
   setActive(usdButton, metric == 'usd');
   setActive(timesButton, metric == 'times');
   if (modeDesc) modeDesc.html(metricDescriptions[metric]);
+  // classe sul <body> con la metrica scelta: l'avviso della ricerca prende il suo colore (vedi .search-error in style.css)
+  select('body').removeClass('metric-usd');
+  select('body').removeClass('metric-times');
+  select('body').addClass('metric-' + metric);
 }
 
 // c'è una finestra aperta (intro o TEAM)?
@@ -580,7 +711,7 @@ function slide(now, target) {
 
 // linee orizzontali, numeri sull'asse e titolo dell'asse
 function drawGrid() {
-  textSize(11);
+  textSize(15);
 
   // linee sottili nel secondo tratto (1M -> 3M oppure 100x -> 200x)
   stroke('#DAD7C6');
@@ -602,9 +733,9 @@ function drawGrid() {
     noStroke();
     fill('#25241B');
     textAlign(RIGHT, CENTER);
-    textSize(13);        // numeri dell'asse: un po' piu' grandi (normale, non grassetto)
+    textSize(17);        // numeri dell'asse: un po' piu' grandi (normale, non grassetto)
     text(currentAxis.ticks[k].label, marginLeft - 14, y);
-    textSize(11);
+    textSize(15);
   }
 }
 
@@ -675,7 +806,7 @@ function drawCutLabel(i) {
   strokeJoin(ROUND);
   if (faded) fill('#8B887340');
   else fill('#8B8873');
-  textSize(11);
+  textSize(15);
   textAlign(CENTER, BOTTOM);
   text(formatCut(richValue(i)), x, y);
   strokeJoin(MITER); // torna al valore di prima
@@ -684,7 +815,7 @@ function drawCutLabel(i) {
 // legenda in alto a destra: pallino = 50% più povero, cerchio vuoto = 1% più ricco, linea = income gap
 function drawLegend() {
   push(); // push e pop: le modifiche qui dentro non escono dalla funzione
-  textSize(14); // come il testo accanto ai bottoni
+  textSize(18); // come il testo accanto ai bottoni
   textAlign(LEFT, CENTER);
 
   let y = marginTop + 14;
@@ -722,8 +853,8 @@ function drawLegend() {
 function drawContinentNames() {
   noStroke();
   fill('#25241B');
-  textSize(12);
-  textLeading(20); // distanza tra le due righe di un nome
+  textSize(16);
+  textLeading(22); // distanza tra le due righe di un nome
   textAlign(CENTER, TOP);
   for (let g = 0; g < continents.length; g++) {
     text(continents[g].label, labelX[g], yPosition(currentAxis.min) + 22);

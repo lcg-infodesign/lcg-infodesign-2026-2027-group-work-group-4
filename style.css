@@ -3,16 +3,18 @@
   --ink: #25241B;
   --bg: #FFFCF2;
   --title: 'Unbounded', sans-serif;
-  --h1-size: 35px;
-  --info-left: 28px;   /* posizione dei bottoni MULTIPLIER / USD */
-  --info-top: 24px;
-  --info-size: 34px;
+  --h1-size: 40px;
+  /* bottoni MULTIPLIER / USD: stessa posizione e stessa misura nell'index e nella pagina del paese */
+  --info-left: 38px;   /* distanza dal bordo sinistro */
+  --info-top: 20px;    /* distanza dalla linea sotto l'header */
+  --info-size: 44px;   /* altezza dei bottoni */
+  --info-font: 20px;   /* testo dei bottoni */
 
   /* misure comuni a tutte le pagine: bordi, ombre dure, testo, titoli */
   --border: 2px;       /* spessore di tutte le linee e i bordi */
   --shadow: 5px;       /* ombra dura dei riquadri (tooltip, bottoni, riquadro del paese, card) */
-  --text: 14px;        /* testo normale */
-  --heading: 28px;     /* titoli di sezione (Unbounded) */
+  --text: 16px;        /* testo normale */
+  --heading: 32px;     /* titoli di sezione (Unbounded) */
 }
 
 * { box-sizing: border-box; }
@@ -53,7 +55,7 @@ header h1 { display: flex; align-items: center; padding: 0 18px; border-right: v
   align-items: center;
   padding: 0 22px;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 22px;
   letter-spacing: .5px;
   background: none;
   border: 0;
@@ -74,7 +76,7 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
 }
 
 /* ricerca: parte chiusa (width 0), la classe .open la apre */
-#searchBox { display: flex; align-items: stretch; }
+#searchBox { position: relative; display: flex; align-items: stretch; }
 #searchInput {
   width: 0; opacity: 0; padding: 4px 0;
   border: 0; border-bottom: var(--border) solid var(--ink);
@@ -82,8 +84,43 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
   /* animazione: si allarga verso sinistra partendo dalla lente (e si richiude allo stesso modo) */
   transition: width .4s cubic-bezier(.2, .8, .2, 1), padding .4s cubic-bezier(.2, .8, .2, 1), opacity .25s ease;
 }
-#searchBox.open #searchInput { width: 220px; opacity: 1; padding: 4px 6px; }
-#searchInput.no-match { text-decoration: line-through; text-decoration-thickness: 2px; }   /* pagina del paese: nessun paese con quel nome */
+#searchBox.open #searchInput { width: 260px; opacity: 1; padding: 4px 6px; }
+#searchInput.no-match { text-decoration: line-through; text-decoration-thickness: 2px; }   /* nessun paese con quel nome */
+
+/* avviso sotto la ricerca quando il testo non e' un paese (lo creano sketch.js e country.js, si mostra con .visible) */
+.search-error {
+  display: none;
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 20;
+  padding: 10px 14px; white-space: nowrap;
+  font: 700 var(--text) 'Geist Mono', monospace;
+  color: var(--bg); background: var(--ink);   /* il colore piu' scuro del sito */
+  border: var(--border) solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  pointer-events: none;
+}
+.search-error.visible { display: block; }
+
+/* finestra dei suggerimenti sotto la ricerca (al posto del menu del browser): stesso stile del tooltip, bordo e ombra dura */
+.search-menu {
+  display: none;
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 30;
+  width: 340px; max-height: 340px; overflow-y: auto;
+  background: var(--bg);
+  border: var(--border) solid var(--ink);
+  box-shadow: var(--shadow) var(--shadow) 0 var(--ink);
+  scrollbar-width: thin; scrollbar-color: var(--ink) transparent;
+}
+.search-menu.visible { display: block; }
+.search-item {
+  padding: 10px 16px;
+  font: 400 var(--text) 'Geist Mono', monospace;
+  border-top: 1px solid #E3E0CF;
+  cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.search-item:first-child { border-top: 0; }
+.search-item b { font-weight: 800; }
+/* voce scelta (mouse o frecce): colori invertiti e sottolineata, come gli altri bottoni */
+.search-item.active { background: var(--ink); color: var(--bg); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 
 /* grafico */
 #scrollBox { position: relative; flex: 1; min-height: 0; overflow: hidden; }
@@ -97,16 +134,19 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
   height: var(--info-size);
   display: flex; align-items: stretch;
 }
+/* la spiegazione non deve finire sotto la legenda (index) ne' sotto il riquadro INCOME SHARE (pagina del paese): si restringe con la finestra */
+.mode-toggle .mode-desc { max-width: clamp(150px, calc(100vw - 1120px), 420px); }
+.country-page .mode-toggle .mode-desc { max-width: clamp(150px, calc(63vw - 670px), 420px); }   /* 63vw = panelLeftShare in country.js */
 .mode-desc {  /* spiegazione accanto ai bottoni */
   font: 600 var(--text)/1.3 'Geist Mono', monospace;
 }
 .mode-desc {
-  align-self: center; max-width: 320px; margin: 0 0 0 16px;
+  align-self: center; max-width: 420px; margin: 0 0 0 16px;
   pointer-events: none;   /* il mouse passa al grafico sotto */
 }
 .mode-button {
-  padding: 0 16px;
-  font: 700 var(--text) 'Geist Mono', monospace;
+  padding: 0 20px;
+  font: 700 var(--info-font) 'Geist Mono', monospace;
   background: var(--bg); border: var(--border) solid var(--ink);
   cursor: pointer;
   transition: background .15s, color .15s;
@@ -119,7 +159,7 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
 .mode-button:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 
 /* ombra dura sotto (e a destra di) ogni bottone, come negli altri riquadri */
-.mode-button { box-shadow: 3px 3px 0 var(--ink); }
+.mode-button { box-shadow: 4px 4px 0 var(--ink); }
 
 /* colore del bottone scelto: un colore per metrica */
 #timesButton.active { background: #354690; color: var(--bg); }
@@ -132,13 +172,13 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
 .year-button.empty { visibility: hidden; }
 
 .current-year { display: flex; align-items: center; gap: 36px; }
-.year-number { font-size: 32px; font-weight: 700; cursor: text; transition: transform .15s; }
+.year-number { font-size: 36px; font-weight: 700; cursor: text; transition: transform .15s; }
 /* hover: l'anno ingrandisce un po' e si sottolinea: dice che si puo' cliccare e scrivere (non quando la casella e' gia' aperta) */
 .year-number:not(:has(.year-input)):hover { transform: scale(1.12); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .year-button { transition: color .15s; }
 .year-button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 /* casella che sostituisce il numero quando ci clicchi (la crea editYear) */
-.year-input { width: 4.4ch; padding: 0; font: 700 32px 'Geist Mono', monospace; color: var(--ink); text-align: center; background: none; border: 0; border-bottom: var(--border) solid var(--ink); outline: none; }
+.year-input { width: 4.4ch; padding: 0; font: 700 36px 'Geist Mono', monospace; color: var(--ink); text-align: center; background: none; border: 0; border-bottom: var(--border) solid var(--ink); outline: none; }
 .year-input::placeholder { color: #b9b6a2; }
 
 .year-arrow { display: flex; padding: 4px; border: 0; background: none; cursor: pointer; }
@@ -147,7 +187,7 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
 /* tooltip */
 #tooltip {
   position: fixed; z-index: 10;
-  width: 232px; padding: 18px 20px;
+  width: 290px; padding: 18px 20px;
   pointer-events: none; opacity: 0;
   background: var(--bg);
   border: var(--border) solid var(--ink);
@@ -155,7 +195,7 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
   font-size: var(--text); line-height: 1.2;   /* testo piu' grande, interlinea piu' stretta: il riquadro resta della stessa misura */
 }
 #tooltip.visible { opacity: 1; }
-#tooltip .tt-name { font: 700 17px var(--title); margin-bottom: 12px; }
+#tooltip .tt-name { font: 700 21px var(--title); margin-bottom: 12px; }
 #tooltip .tt-row { margin-top: 7px; }
 #tooltip .tt-row b { display: block; font-weight: 800; }
 /* riga dell'income gap: blocco a colori invertiti, a filo con i bordi del riquadro */
@@ -164,15 +204,15 @@ a.pill-button { color: inherit; text-decoration: none; }   /* METHODOLOGY e' un 
 /* finestre */
 dialog { max-width: 560px; padding: 28px 32px; line-height: 1.5; color: var(--ink); background: var(--bg); border: var(--border) solid var(--ink); }
 dialog::backdrop { background: rgba(37, 36, 27, .55); }
-dialog h3 { margin: 0 0 10px; font: 400 22px var(--title); }
-dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; background: none; font-size: 22px; cursor: pointer; }
+dialog h3 { margin: 0 0 10px; font: 400 26px var(--title); }
+dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; background: none; font-size: 26px; cursor: pointer; }
 
 /* pagina METHODOLOGY (methodology.html): testo che scorre sotto l'intestazione */
 .text-page { height: auto; min-height: 100vh; }
 .text-page main { width: 100%; max-width: 760px; margin: 0 auto; padding: 48px 32px 90px; line-height: 1.6; }
 .text-page main h2 { margin: 56px 0 14px; font: 900 var(--heading) var(--title); line-height: 1.15; }
 .text-page main h2:first-child { margin-top: 0; }
-.text-page main h3 { margin: 28px 0 8px; font: 700 15px 'Geist Mono', monospace; text-transform: uppercase; letter-spacing: .5px; }
+.text-page main h3 { margin: 28px 0 8px; font: 700 19px 'Geist Mono', monospace; text-transform: uppercase; letter-spacing: .5px; }
 .text-page main p { margin: 0 0 14px; }
 .text-page main ul { margin: 0 0 14px; padding-left: 22px; }
 .text-page main li { margin-bottom: 8px; }
@@ -181,10 +221,11 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 
 /* pagina di dettaglio del paese */
 /* i bottoni della metrica: qui stanno nel flusso della pagina, sotto il titolo (nell'index sono assoluti in alto a sinistra) */
-.detail-toggle { position: static; margin: 24px 0 0 38px; }
+.detail-toggle { position: static; margin: var(--info-top) 0 0 var(--info-left); }
 
-/* lo sposta country.js (placeSubtitle) in modo che stia centrato sopra la linea spessa */
-.detail-sub { position: relative; z-index: 1; width: 200px; height: 1.5em; margin: 10px 0 0 0; text-align: center; color: #272318; }
+/* avviso "No data for this year" (lo scrive country.js, updateSubtitle); negli anni con dati resta vuoto ma tiene lo spazio */
+.detail-sub { position: relative; z-index: 1; height: calc(68px - var(--info-top) - var(--info-size)); margin: 0 0 0 var(--info-left); top: 8px; text-align: left; color: #272318; line-height: 1.3; }
+/* altezza = 68px meno i bottoni (margine + altezza), cosi' il totale resta 68px, come prima (46 + 22): il grafico non cambia altezza; il testo, quando c'e', scende sopra il margine alto del canvas */
 .detail-sub b { color: var(--ink); }
 
 .title-row { display: flex; align-items: center; gap: 16px; }
@@ -192,6 +233,7 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 .back-arrow svg { display: block; width: calc(var(--h1-size) * 2 / 3); height: calc(var(--h1-size) * 2 / 3); }
 .back-arrow:hover { transform: translateX(-3px); }
 
+.country-page #yearBar { min-height: 58px; }   /* barra anni un po' piu' bassa: il grafico guadagna altezza */
 .country-page #scrollBox { width: 60vw; margin-left: 20px; }   /* i numeri (1%, 10%...) partono piu' dentro */
 .country-page header, .text-page header { padding-top: 0; flex: 0 0 56px; }   /* stessa altezza dell'header dell'index (non si restringe mai): i bottoni e il loro hover riempiono tutto lo spazio */
 .country-page .title-row, .text-page .title-row { align-items: stretch; padding-left: 18px; }   /* la linea dopo il nome del paese va da sopra a sotto, come nell'index */
@@ -210,11 +252,11 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 }
 .gdp-panel.ready { display: flex; flex-direction: column; }   /* colonna: titolo, didascalia, torta (prende lo spazio che avanza), legenda */
 .gdp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.gdp-title { margin: 0; font: 900 28px var(--title); line-height: 1.1; }
-.gdp-caption { margin: 12px 0 0; font-size: 15px; font-weight: 600; }
+.gdp-title { margin: 0; font: 900 32px var(--title); line-height: 1.1; }
+.gdp-caption { margin: 12px 0 0; font-size: 19px; font-weight: 600; }
 .gdp-pie { display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 90px; margin: 16px 0 18px; }   /* occupa lo spazio che resta: country.js misura questa scatola per scegliere la grandezza della torta */
 .gdp-legend { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.gdp-legend-item { display: flex; align-items: center; gap: 14px; font-size: 14px; line-height: 1.3; }
+.gdp-legend-item { display: flex; align-items: center; gap: 14px; font-size: 18px; line-height: 1.3; }
 .gdp-dot { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; }
 
 /* bottone "i" del riquadro: stesso hover degli altri bottoni (colori invertiti) */
@@ -222,7 +264,7 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
   flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
   color: var(--bg); background: transparent;
   border: 2px solid var(--bg); border-radius: 0;
-  font-size: 20px; cursor: pointer;
+  font-size: 24px; cursor: pointer;
   transition: background .15s, color .15s;
 }
 .gdp-info-button:hover { background: var(--bg); color: var(--ink); }
@@ -234,7 +276,7 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
   position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 2;
   padding: 12px 26px 24px; overflow: auto;
   color: var(--bg); background: var(--ink);
-  font-size: 13px; line-height: 1.45;
+  font-size: 17px; line-height: 1.45;
 }
 .gdp-info-box.open { display: block; }
 .gdp-info-box p { margin: 0 0 12px; }
@@ -252,7 +294,7 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 /* la classe la mette il bottone EXPLORE (enterSite) oppure lo script nell'head se l'hai gia' vista: sfuma e poi sparisce */
 .intro-seen #intro { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility 0s .6s; }
 
-.intro-title { font: 900 clamp(56px, 11vw, 132px) var(--title); line-height: 1; animation: intro-rise .8s cubic-bezier(.2, .8, .2, 1) both; }
+.intro-title { font: 900 clamp(60px, 11vw, 136px) var(--title); line-height: 1; animation: intro-rise .8s cubic-bezier(.2, .8, .2, 1) both; }
 .intro-sub { max-width: 700px; margin: 18px 0 0; font: 500 var(--text)/1.5 'Geist Mono', monospace; animation: intro-rise .8s .15s cubic-bezier(.2, .8, .2, 1) both; }
 
 /* le 12 linee come nel grafico dell'index: pallino pieno in basso, cerchio vuoto in alto, linea in mezzo */
@@ -263,6 +305,9 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
   height: 160px; margin: 44px 0 60px; padding: 8px 10px 0;
   background: repeating-linear-gradient(to top, #DAD7C6 0 1px, transparent 1px 32px);
 }
+/* colori delle linee: le prime 6 blu (come MULTIPLIER), le ultime 6 rosse (come AVERAGE INCOME) */
+.intro-lines span { --c: #354690; --l: #E7ECFF; }
+.intro-lines span:nth-child(n+7) { --c: #E05263; --l: #FFD9DE; }
 .intro-lines span {
   position: relative; flex: none; width: 3px; height: var(--h);   /* --h in pixel (vedi index.html) */
   background: var(--c);
@@ -280,7 +325,7 @@ dialog .close-button { position: absolute; top: 10px; right: 14px; border: 0; ba
 .explore-button {
   display: flex; align-items: center; gap: 14px;
   padding: 14px 30px;
-  font: 800 18px 'Geist Mono', monospace; letter-spacing: .5px;
+  font: 800 22px 'Geist Mono', monospace; letter-spacing: .5px;
   background: var(--bg); border: var(--border) solid var(--ink); box-shadow: var(--shadow) var(--shadow) 0 var(--ink);
   cursor: pointer;
   transition: background .15s, color .15s;
@@ -328,7 +373,7 @@ a.pill-button { color: var(--ink); text-decoration: none; }
   transform-origin: center bottom;
   transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--s, 1));
 }
-.member-name { margin-top: 20px; font: 700 16px var(--title); line-height: 1.3; }
+.member-name { margin-top: 20px; font: 700 20px var(--title); line-height: 1.3; }
 .member-role { margin: 6px 0 0; font-weight: 800; }
 .member-bio { margin: 8px 0 0; line-height: 1.45; color: #272318; }
 

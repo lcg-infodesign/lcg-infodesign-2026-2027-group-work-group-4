@@ -29,9 +29,8 @@
     <h1>PAY DAY</h1>
     <div class="toolbar">
       <div id="searchBox">
-        <input id="searchInput" placeholder="Country..." list="countryList" autocomplete="off">
-        <datalist id="countryList"></datalist> 
-        <button class="round-button" id="searchButton" aria-label="search">
+        <input id="searchInput" placeholder="Country..." autocomplete="off">
+<button class="round-button" id="searchButton" aria-label="search">
         <span>&#8981;</span>
       </button>
       </div>
@@ -65,20 +64,20 @@
       See the gap, nation by nation, from 2000 to 2024.</p>
 
     <!-- le 12 linee come nel grafico: pallino pieno in basso, cerchio vuoto in alto, in ordine di colore (2 per continente) -->
-    <!-- --h = altezza in pixel, --c = colore scuro del continente, --l = colore chiaro (riempimento del cerchio), --i = ordine di arrivo -->
+    <!-- --h = altezza in pixel, --i = ordine di arrivo; i colori (--c scuro, --l chiaro) sono in style.css: le prime 6 linee blu, le ultime 6 rosse -->
     <div class="intro-lines" aria-hidden="true">
-      <span style="--h: 45px;  --c: #8A5A1E; --l: #FFE3BE; --i: 0"></span>
-      <span style="--h: 69px;  --c: #8A5A1E; --l: #FFE3BE; --i: 1"></span>
-      <span style="--h: 66px;  --c: #D9532B; --l: #FFBF94; --i: 2"></span>
-      <span style="--h: 108px;  --c: #D9532B; --l: #FFBF94; --i: 3"></span>
-      <span style="--h: 90px;  --c: #2B3A8C; --l: #E7ECFF; --i: 4"></span>
-      <span style="--h: 132px;  --c: #2B3A8C; --l: #E7ECFF; --i: 5"></span>
-      <span style="--h: 78px;  --c: #4A8F3C; --l: #E3F5E1; --i: 6"></span>
-      <span style="--h: 150px; --c: #4A8F3C; --l: #E3F5E1; --i: 7"></span>
-      <span style="--h: 57px;  --c: #B0309A; --l: #FFDEF4; --i: 8"></span>
-      <span style="--h: 96px;  --c: #B0309A; --l: #FFDEF4; --i: 9"></span>
-      <span style="--h: 72px;  --c: #5B2A9A; --l: #F3DBFF; --i: 10"></span>
-      <span style="--h: 120px;  --c: #5B2A9A; --l: #F3DBFF; --i: 11"></span>
+      <span style="--h: 45px;  --i: 0"></span>
+      <span style="--h: 69px;  --i: 1"></span>
+      <span style="--h: 66px;  --i: 2"></span>
+      <span style="--h: 108px;  --i: 3"></span>
+      <span style="--h: 90px;  --i: 4"></span>
+      <span style="--h: 132px;  --i: 5"></span>
+      <span style="--h: 78px;  --i: 6"></span>
+      <span style="--h: 150px; --i: 7"></span>
+      <span style="--h: 57px;  --i: 8"></span>
+      <span style="--h: 96px;  --i: 9"></span>
+      <span style="--h: 72px;  --i: 10"></span>
+      <span style="--h: 120px;  --i: 11"></span>
     </div>
 
     <button class="explore-button" autofocus>
@@ -86,38 +85,62 @@
     </button>
   </div>
 
-  <!-- le 12 linee dell'intro: all'inizio spuntano dal basso, poi salgono e scendono per sempre senza mai sparire -->
-  <!-- ogni linea sceglie da sola a caso dove andare e quanto ci mette: nessuna segue un'altra -->
+  <!-- le 12 linee dell'intro: all'inizio spuntano dal basso, poi salgono e scendono a caso, in continuo -->
+  <!-- il movimento non e' fatto di tratti separati ma di un unico ciclo continuo (requestAnimationFrame): ogni linea "insegue" la sua altezza obiettivo con una molla, -->
+  <!-- cosi' quando cambia obiettivo la velocita' non si interrompe mai e non ci sono scatti -->
   <!-- sta qui e non in sketch.js perché deve partire subito, prima che p5 sia pronto (per questo Math.random al posto di random()) -->
   <script>
     (function () {
-      let minHeight = 24;    // altezza minima di una linea: mai più bassa, così non sparisce (pallino e cerchio restano staccati)
-      let maxHeight = 150;   // altezza massima
+      let minHeight = 24;     // altezza minima di una linea (mai piu' bassa: pallino e cerchio restano staccati)
+      let maxHeight = 150;    // altezza massima
+      let slowest = 1.1;      // quanto e' "morbida" una linea, in secondi (piu' alto = piu' lenta e dolce): ogni linea ne sceglie una tra questi due valori
+      let fastest = 0.7;
       function randomBetween(a, b) { return a + Math.random() * (b - a); }
 
       // chi ha chiesto di ridurre i movimenti vede le linee ferme (altezze di partenza, vedi --h in html)
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-      // un "tratto" di movimento: la linea va dall'altezza "from" a una nuova altezza a caso, poi ne parte un altro
-      // (element.animate: animazione del browser, senza css; "delay" serve solo al primo tratto)
-      function move(line, from, delay) {
-        let to = Math.round(randomBetween(minHeight, maxHeight));
-        if (from >= minHeight && Math.abs(to - from) < 30) to = from < 90 ? from + 40 : from - 40; // niente tratti troppo corti
+      // una linea = altezza attuale (h), velocita' (v), altezza obiettivo (target) e morbidezza (smooth)
+      // all'inizio ogni linea aspetta un momento a caso (start) e poi spunta dal basso
+      let now = performance.now();
+      let lines = [];
+      document.querySelectorAll('.intro-lines span').forEach(function (el) {
+        lines.push({ el: el, h: 0, v: 0, target: 0, smooth: randomBetween(fastest, slowest), started: false, start: now + randomBetween(0, 1.2) * 1000 });
+      });
 
-        let leg = line.animate(
-          [{ height: from + 'px' }, { height: to + 'px' }],
-          { duration: randomBetween(800, 1500), delay: delay, easing: 'ease-in-out', fill: 'backwards' }
-        );
-        leg.onfinish = function () {
-          line.style.height = to + 'px'; // la linea resta dove è arrivata...
-          leg.cancel();                  // ...e il tratto finito si butta via
-          move(line, to, 0);             // poi parte il successivo
-        };
+      function newTarget(line) {
+        let t = randomBetween(minHeight, maxHeight);
+        if (Math.abs(t - line.h) < 40) t = line.h < 90 ? line.h + 50 : line.h - 50; // niente spostamenti troppo corti
+        line.target = Math.max(minHeight, Math.min(maxHeight, t));
+        line.smooth = randomBetween(fastest, slowest);
       }
 
-      document.querySelectorAll('.intro-lines span').forEach(function (line) {
-        move(line, 0, randomBetween(0, 1.2) * 1000); // il primo tratto parte da zero: la linea spunta dal basso
-      });
+      // un passo della molla "critically damped": va verso target senza rimbalzare e senza fermarsi di colpo
+      function step(line, dt) {
+        let omega = 2 / line.smooth;
+        let x = omega * dt;
+        let k = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+        let change = line.h - line.target;
+        let temp = (line.v + omega * change) * dt;
+        line.v = (line.v - omega * temp) * k;
+        line.h = line.target + (change + temp) * k;
+      }
+
+      let last = now;
+      function frame(t) {
+        let dt = Math.min((t - last) / 1000, 0.05); // se la scheda era in pausa non fa salti enormi
+        last = t;
+        for (let line of lines) {
+          if (!line.started && t >= line.start) { line.started = true; newTarget(line); }
+          if (line.started) {
+            if (Math.abs(line.h - line.target) < 8) newTarget(line); // quasi arrivata: obiettivo nuovo, senza fermarsi
+            step(line, dt);
+          }
+          line.el.style.height = line.h.toFixed(2) + 'px';
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
     })();
   </script>
 
