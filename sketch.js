@@ -1,4 +1,4 @@
-//--- 1. set up di variabili universali
+//VARIABILI UNIVERSALI
 
 let csvPath = 'assets/wid_panel_2000_2024.csv';
 
@@ -25,10 +25,10 @@ let marginBottom = 74;
 let topSpace = 140;    // spazio sopra la linea del 3M: ci stanno le etichette delle barre tagliate (es. "6M")
 
 // DUE METRICHE, cambiabili con il bottone in alto (metric = 'usd' oppure 'times'); la pagina parte con 'times'
-//  usd   = reddito medio post-tax in dollari (la linea è l'income gap)
-//  times = moltiplicatore: il 50% più povero vale sempre 1x, l'1% più ricco è "quante volte" guadagna di più
+// usd   = reddito medio post-tax in dollari (la linea è l'income gap)
+// times = moltiplicatore: il 50% più povero vale sempre 1x, l'1% più ricco è "quante volte" guadagna di più
 // le linee oltre il massimo vengono tagliate e continuano tratteggiate, con il valore scritto sopra
-let metric = 'times';
+let metric = 'usd';
 
 let metricAxes = {
   usd: {
@@ -70,10 +70,11 @@ let metricAxes = {
 };
 // spiegazione scritta accanto ai bottoni: cambia con la metrica scelta
 let metricDescriptions = {
-  times: 'How many times more the top 1% earns than the bottom 50% (always 1x).',
-  usd: 'Average post-tax income of the top 1% and the bottom 50%, in USD.'
+  times: 'HOW MANY TIMES MORE THE TOP 1% EARNS THAN THE BOTTOM 50% (ALWAYS 1X)',
+  usd: 'AVERAGE POST-TAX INCOME GAP OF THE TOP 1% AND THE BOTTOM 50%, IN USD.'
 };
-let currentAxis = metricAxes.times; // l'asse della metrica scelta (deve essere quello di metric)
+
+let currentAxis = metricAxes.usd; // l'asse della metrica scelta
 
 // dati
 let years = [];  // tutti gli anni del csv, in ordine
@@ -101,7 +102,7 @@ let tooltip, searchBox, searchInput, searchButton, yearBar, scrollBox, usdButton
 let modeDesc, exploreButton;
 let searchError; // avviso sotto la ricerca quando nessun paese contiene il testo scritto // spiegazione accanto ai bottoni della metrica, e il bottone EXPLORE
 
-// --- 2. SETUP E LETTURA DEI DATI ---
+// SETUP E LETTURA DEI DATI
 // "async" + "await": setup aspetta che il csv sia caricato
 async function setup() {
   noCanvas(); // il canvas lo creiamo quando i dati sono pronti
@@ -172,14 +173,14 @@ function goToCountry(c) {
 }
 
 // FINESTRA DEI SUGGERIMENTI (al posto del menu del browser): la crea setupSearchMenu, sta sotto la casella, stile in .search-menu (style.css)
-let searchMenu;          // la finestra
+let searchMenu;  // finestra
 let searchMatches = [];  // i paesi che corrispondono al testo scritto, nell'ordine della finestra
 let searchActive = -1;   // voce scelta con le frecce su/giu' (-1 = nessuna)
 
 // crea finestra e avviso, e collega tastiera e click (chiamata una volta, quando la lista dei paesi e' pronta)
 function setupSearchMenu() {
   // avviso "non e' un paese": nasce nascosto sotto la casella, si mostra con la classe 'visible' (vedi .search-error in style.css)
-  searchError = createDiv('Guten morgen! das ist nicht ein country schatz!').addClass('search-error').parent(searchBox);
+  searchError = createDiv('Country not found').addClass('search-error').parent(searchBox);
   searchMenu = createDiv('').addClass('search-menu').parent(searchBox);
 
   // click su una voce: apre quel paese (mousedown + preventDefault: la casella non perde il focus prima del click)
@@ -247,8 +248,8 @@ function updateSearchMenu() {
 // evidenzia la voce i (e, se serve, scorre la finestra per farla vedere)
 function setSearchActive(i, scroll) {
   searchActive = i;
-  let items = searchMenu.elt.querySelectorAll('.search-item');
-  for (let k = 0; k < items.length; k++) items[k].classList.toggle('active', k == i);
+  let items = selectAll('.search-item', searchMenu);
+  if (k == i) items[k].addClass('active'); else items[k].removeClass('active');
   if (scroll && items[i]) items[i].scrollIntoView({ block: 'nearest' });
 }
 
@@ -316,7 +317,7 @@ function continentNumber(name) {
 // legge il csv e crea la lista "countries"
 function readData(lines) {
   let header = lines[0].split(';'); // nomi delle colonne (split() di p5 non esiste in p5 v2: si usa .split di javascript)
-  let byCode = {};   // scheda di ogni paese, trovata con il suo codice (per esempio "IT")
+  let byCode = {};   // scheda di ogni paese, trovata con il suo codice (es. "IT")
 
   for (let n = 1; n < lines.length; n++) { // si parte da 1: la riga 0 è l'intestazione
     if (lines[n] == '') continue;
@@ -388,7 +389,7 @@ function placeLines() {
 }
 
 
-// 3. FUNZIONI PER IL GRAFICO
+// FUNZIONI PER IL GRAFICO
 
 // reddito del 50% più povero del paese i, nell'anno scelto
 function getPoor(i) {
@@ -573,7 +574,7 @@ function enterSite() {
 }
 
 
-// 4. MOUSE E TOOLTIP
+//MOUSE E TOOLTIP
 
 // click su una linea: apre la pagina di dettaglio del paese, passando codice (c) e anno (y)
 function mouseClicked() {
@@ -656,6 +657,7 @@ function draw() {
   updateCutLevels(); // a che altezza sta ogni linea tagliata (prima del mouse: l'area sensibile dipende da qui)
   hoverCountry = findCountryUnderMouse();
   updateTooltip();
+  cursor(hoverCountry >= 0 ? HAND : ARROW); //mano all'hover
 
   textFont('Geist Mono');
 
@@ -733,7 +735,7 @@ function drawGrid() {
     noStroke();
     fill('#25241B');
     textAlign(RIGHT, CENTER);
-    textSize(17);        // numeri dell'asse: un po' piu' grandi (normale, non grassetto)
+    textSize(15);
     text(currentAxis.ticks[k].label, marginLeft - 14, y);
     textSize(15);
   }
@@ -767,7 +769,6 @@ function drawCountry(i) {
 
   if (isCut(i) == false) {
     // estremo alto: cerchio vuoto, riempito con il colore chiaro della metrica
-    // (il colore della metrica mescolato all'80% con lo sfondo)
     strokeWeight(1.5);
     let lightColor = lerpColor(color(metricColors[metric]), color('#FFFCF2'), 0.8);
     if (faded) fill(lerpColor(lightColor, color('#FFFCF2'), 0.75)); // sfumato ma non trasparente
@@ -775,10 +776,9 @@ function drawCountry(i) {
     circle(x, richY, marker + 1);
   } else {
     // l'1% è oltre il massimo: la linea continua tratteggiata (il valore lo scrive drawCutLabel, dopo tutti i paesi)
-    // (p5 non ha un comando per il tratteggio: lo facciamo con tanti trattini, vedi dashedLine)
     strokeWeight(lineWeight);
     noFill();
-    dashedLine(x, richY, richY - 26 - cutLevel[i] * cutStep);
+    dashedLine(x, richY, richY - 26 - cutLevel[i] * cutStep); //p5 non ha ytrattini creiamo noi
   }
 
   // estremo basso: pallino pieno, disegnato per ultimo così sta sopra la linea
@@ -815,7 +815,7 @@ function drawCutLabel(i) {
 // legenda in alto a destra: pallino = 50% più povero, cerchio vuoto = 1% più ricco, linea = income gap
 function drawLegend() {
   push(); // push e pop: le modifiche qui dentro non escono dalla funzione
-  textSize(18); // come il testo accanto ai bottoni
+  textSize(15); // come il testo accanto ai bottoni
   textAlign(LEFT, CENTER);
 
   let y = marginTop + 14;
@@ -853,17 +853,16 @@ function drawLegend() {
 function drawContinentNames() {
   noStroke();
   fill('#25241B');
-  textSize(16);
-  textLeading(22); // distanza tra le due righe di un nome
+  textSize(15);
+  textLeading(20); // distanza tra le due righe di un nome
   textAlign(CENTER, TOP);
   for (let g = 0; g < continents.length; g++) {
     text(continents[g].label, labelX[g], yPosition(currentAxis.min) + 22);
   }
 }
 
-// ---------------------------------------------------------------------------
-// 6. BARRA DEGLI ANNI E TASTIERA
-// ---------------------------------------------------------------------------
+
+// BARRA DEGLI ANNI E TASTIERA
 
 // gli elementi p5 che drawYearBar ha creato l'ultima volta (si tolgono prima di ridisegnare)
 let yearItems = [];
@@ -932,7 +931,7 @@ function changeYear(newIndex) {
 }
 
 // click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
-// Invio ed Esc li ascolta la casella stessa (non dipendono dalla versione di p5), il click fuori lo gestisce mousePressed (qui sotto)
+// Invio ed Esc li ascolta la casella stessa, il click fuori lo gestisce mousePressed (qui sotto)
 function editYear() {
   if (select('#yearInput') != null) return; // la casella è già aperta
   let number = select('.year-number');
@@ -948,7 +947,7 @@ function editYear() {
 
   // si possono scrivere solo cifre
   box.elt.addEventListener('input', function () {
-    box.elt.value = box.elt.value.replace(/\D/g, '');
+    box.value(box.value().replace(/\D/g, ''));
   });
   // Invio: vai all'anno; Esc: annulla
   box.elt.addEventListener('keydown', function (e) {
@@ -963,7 +962,7 @@ function submitYear() {
   let box = select('#yearInput');
   if (box == null) return;
   let typed = box.elt.value.trim();
-  let found = isYearText(typed) ? years.indexOf(Number(typed)) : -1; // -1 se l'anno non c'è (per esempio 1999)
+  let found = isYearText(typed) ? years.indexOf(Number(typed)) : -1; // -1 se l'anno non c'è
   if (found >= 0) changeYear(found);
   else drawYearBar(); // anno non valido: torna al numero
 }
@@ -979,7 +978,7 @@ function mousePressed(event) {
   drawYearBar();
 }
 
-// true se il testo è un anno di 4 cifre, per esempio "2015"
+// true se il testo è un anno di 4 cifre
 function isYearText(text) {
   return /^\d{4}$/.test(text);
 }

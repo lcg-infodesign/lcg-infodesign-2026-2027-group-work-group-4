@@ -1,4 +1,4 @@
-// 1. set up e variabili universali 
+// VARIABILI UNIVERSALI 
 
 let csvPath = 'assets/wid_panel_2000_2024.csv';
 
@@ -7,7 +7,7 @@ let barColors = {
   times: ['#9DABEB', '#7988CF', '#5767B3', '#354690'], // multiplier
   usd:   ['#FFAAB4', '#F17B89', '#E05263', '#C33344']  // average income (USD)
 };
-let pieColors = ['#C9A8E8', '#A47FCF', '#7E5BB3', '#583A90']; // torta: viola, a meta' strada tra il blu e il rosso (stesso salto di chiaro/scuro)
+let pieColors = ['#E0B8FA', '#D6A0F9', '#B358EB', '#7923AF']; // torta: viola, a meta' strada tra il blu e il rosso (stesso salto di chiaro/scuro)
 // colonna "average overall": la versione più chiara del colore della metrica (più chiara anche dell'1%)
 let overallColors = {
   times: '#CDD5F7', // blu chiaro (multiplier)
@@ -55,14 +55,16 @@ let lineH = 0;       // spessore della linea in pixel (calcolato da calcLayout)
 let dotD = 0;        // diametro del cerchio in pixel (calcolato da calcLayout)
 let overallWeight = 2; // spessore della linea orizzontale dell'income medio
 let overallAlpha = 100; // trasparenza di quella linea, da 0 (invisibile) a 255 (piena)
-let panelHeightShare = 0.88;  // altezza del riquadro della torta rispetto allo spazio disponibile (1 = tutto lo spazio; piu' basso = piu' schiacciato)
+// (versione precedente) let panelHeightShare = 0.88;  // altezza del riquadro della torta rispetto allo spazio disponibile (1 = tutto lo spazio; piu' basso = piu' schiacciato)
+// (versione precedente) let panelRightShare = 0.95;   // dove finisce
+// (versione precedente) let panelGap = 36;  // spazio tra il riquadro TOTAL INCOME e le due linee (sopra: l'header, sotto: la linea degli anni)
 let panelLeftShare = 0.63;    // dove inizia il riquadro, frazione della larghezza della finestra (piu' basso = piu' largo)
-let panelRightShare = 0.95;   // dove finisce
-let panelGap = 36;  // spazio tra il riquadro TOTAL INCOME e le due linee (sopra: l'header, sotto: la linea degli anni)
+let panelBaseW = 540;         // larghezza e altezza di riferimento del modello: se la colonna e' piu' piccola,
+let panelBaseH = 784;         // testi, spazi e torta si rimpiccioliscono tutti insieme
 
 // METRICA, come nell'index: 'usd' = reddito medio in dollari, 'times' = quante volte il 50% piu' povero (che vale sempre 1x)
 // la scelta viene dall'index (sessionStorage) e si puo' cambiare con i due bottoni sotto il titolo
-let metric = 'times';
+let metric = 'usd';
 let metricDescriptions = {
   times: 'HOW MANY TIMES MORE EACH GROUP EARNS THAN THE BOTTOM 50% (ALWAYS 1X).',
   usd: 'AVERAGE POST-TAX INCOME OF EACH GROUP, IN USD.'
@@ -100,12 +102,21 @@ let subtitleBox;       // l'avviso "No data for this year" (vuoto negli anni con
 let lastSubtitle = ''; // ultimo testo scritto (per riscrivere solo se cambia)
 
 // riquadro TOTAL INCOME (la struttura sta in country.html, qui lo troviamo e lo riempiamo)
-let panel, panelHead, panelInfo, panelInfoButton, panelCaption, pieBox;
+let panel, panelCaption, pieBox;
 let legendDots = [];   // i 4 pallini colorati della legenda
 let legendTexts = [];  // le 4 frasi della legenda
 let panelReady = false; // diventa true quando il riquadro è pronto (serve a windowResized)
+let panelTotal;         // la riga "2018 total income = ..." sotto la torta
+let pieTip;             // il tooltip della torta (lo stile e' quello di #tooltip in style.css)
+let pieOver = false;    // true quando il mouse sta sopra la torta
+let pieShadow = 5;      // ombra della torta (come quella delle barre)
+let shownShares = [0, 0, 0, 0]; // quote animate della torta, nell'ordine di pieShares (bottom 50%, middle 40%, top 9%, top 1%)
+let shownTotal = 0;             // reddito totale animato, in milioni di dollari
+let lastTotalText = '';         // ultimi testi scritti nel riquadro (si riscrive solo se cambiano)
+let lastLegendTexts = ['', '', '', ''];
+let lastTipKey = '';            // ultimo contenuto scritto nel tooltip
 
-// 2. SETUP E LETTURA DEI DATI
+// SETUP E LETTURA DEI DATI
 
 // "async" + "await": setup aspetta che il csv e i font siano pronti
 async function setup() {
@@ -129,15 +140,11 @@ async function setup() {
   countryTitle = select('#countryName');
   subtitleBox = select('#subtitle');
   panel = select('#gdpPanel');
-  panelHead = select('#gdpHead');
-  panelInfo = select('#gdpInfoBox');
-  panelInfoButton = select('#gdpInfoButton');
   panelCaption = select('#gdpCaption');
   pieBox = select('#gdpPie');
+  panelTotal = select('#gdpTotal');
   legendDots = selectAll('.gdp-dot');
   legendTexts = selectAll('.gdp-legend-text');
-
-  panelInfoButton.mouseClicked(toggleGdpInfo);
 
   // legge il codice del paese dall'indirizzo: country.html?c=IT&y=2020
   // getURLParams() al posto di new URLSearchParams(location.search): restituisce una scatola { c: 'IT', y: '2020' }
@@ -270,7 +277,7 @@ function chooseScale() {
   }
 }
 
-// 3. FUNZIONI DI AIUTO
+// FUNZIONI DI AIUTO
 
 // valore nella metrica scelta: dollari, oppure "volte" il 50% piu' povero
 function metricValue(r, key) {
@@ -376,7 +383,7 @@ function pieColor(g) {
   return pieColors[g];
 }
 
-// 4. DISEGNO
+// DISEGNO
 
 function draw() {
   if (years.length == 0 || width == 0) return; // dati o canvas non pronti
@@ -386,6 +393,7 @@ function draw() {
   textWeight(400); // peso normale all'inizio di ogni fotogramma
 
   animateValues();
+  if (panelReady) animatePanel(); // anche i numeri e la torta di income share scivolano verso i valori veri
   updateSubtitle();
   calcLayout();
 
@@ -535,10 +543,10 @@ function drawBarValue(value, cx, cy) {
   let startTextX, textY;
   fill('#272318');
   if (cy - dotD / 2 - 14 - 9 > 0) {
-    startTextX = cx - totalW / 2;                  // sopra il cerchio, centrato sulla linea
+    startTextX = cx - totalW / 2;  // sopra il cerchio, centrato sulla linea
     textY = cy - dotD / 2 - 14;
   } else {
-    startTextX = cx - lineH / 2 - 14 - totalW;     // a sinistra della linea, sotto il cerchio
+    startTextX = cx - lineH / 2 - 14 - totalW; // a sinistra della linea, sotto il cerchio
     textY = cy + dotD / 2 + 14;
   }
 
@@ -567,7 +575,7 @@ function updateSubtitle() {
   }
 }
 
-// 5. BARRA DEGLI ANNI E TASTIERA
+// BARRA DEGLI ANNI
 
 // gli elementi p5 che drawYearBar ha creato l'ultima volta (si tolgono prima di ridisegnare)
 let yearItems = [];
@@ -637,7 +645,6 @@ function changeYear(newIndex) {
 }
 
 // click sul numero dell'anno: diventa una casella dove scrivere un anno (Invio per andarci, Esc o click fuori per annullare)
-// Invio ed Esc li ascolta la casella stessa (non dipendono dalla versione di p5), il click fuori lo gestisce mousePressed (qui sotto)
 function editYear() {
   if (select('#yearInput') != null) return; // la casella è già aperta
   let number = select('.year-number');
@@ -684,7 +691,7 @@ function mousePressed(event) {
   drawYearBar();
 }
 
-// true se il testo è un anno di 4 cifre, per esempio "2015"
+// true se il testo è un anno di 4 cifre (es.2000)
 function isYearText(text) {
   return /^\d{4}$/.test(text);
 }
@@ -703,7 +710,7 @@ function keyPressed() {
   if (key == 'ArrowRight') changeYear(yearIndex + 1);
 }
 
-// 5b. RICERCA
+// BARRE RICERCA
 
 // la lente apre la casella (e ci mette subito il cursore: si scrive senza cliccarla); con del testo scritto la lente cerca, con la casella vuota la chiude
 // mentre scrivi, sotto la casella si apre la finestra con i paesi che corrispondono: click (o frecce + Invio) per aprire il profilo
@@ -750,7 +757,7 @@ let searchActive = -1;   // voce scelta con le frecce su/giu' (-1 = nessuna)
 // crea finestra e avviso, e collega tastiera e click (chiamata una volta, quando la lista dei paesi e' pronta)
 function setupSearchMenu() {
   // avviso "non e' un paese": nasce nascosto sotto la casella, si mostra con la classe 'visible' (vedi .search-error in style.css)
-  searchError = createDiv('that isn’t a country, you dummy').addClass('search-error').parent(searchBox);
+  searchError = createDiv('Country not found').addClass('search-error').parent(searchBox);
   searchMenu = createDiv('').addClass('search-menu').parent(searchBox);
 
   // click su una voce: apre quel paese (mousedown + preventDefault: la casella non perde il focus prima del click)
@@ -818,8 +825,7 @@ function updateSearchMenu() {
 // evidenzia la voce i (e, se serve, scorre la finestra per farla vedere)
 function setSearchActive(i, scroll) {
   searchActive = i;
-  let items = searchMenu.elt.querySelectorAll('.search-item');
-  for (let k = 0; k < items.length; k++) items[k].classList.toggle('active', k == i);
+  if (k == i) items[k].addClass('active'); else items[k].removeClass('active');
   if (scroll && items[i]) items[i].scrollIntoView({ block: 'nearest' });
 }
 
@@ -886,7 +892,7 @@ function closeSearch() {
   fitCountryTitle(); // casella chiusa: il nome torna alla sua grandezza
 }
 
-// 6. RIQUADRO TOTAL INCOME E TORTA
+// RIQUADRO TOTAL INCOME E TORTA
 
 // quote di reddito totale dei 4 gruppi nell'anno scelto, nell'ordine della torta:
 // bottom 50%, middle 40%, top 9%, top 1%  (null se manca qualche dato)
@@ -912,6 +918,14 @@ function setupPanel() {
     legendDots[i].style('background', pieColor(i)); // style(nome, valore) al posto di .style.background = valore
   }
 
+  // didascalia sotto il titolo (il totale sta sotto la torta, vedi updatePanel)
+  panelCaption.html('Total post-tax income divided by four groups: the poorest 50%, the middle 40%, the next 9% and the richest 1%.');
+
+  // tooltip della torta: createDiv + id 'tooltip' prende lo stile del tooltip del sito (style.css), la classe pie-tip ne cambia solo la larghezza
+  pieTip = createDiv('').id('tooltip').addClass('pie-tip');
+  pieBox.mouseOver(function () { pieOver = true; });
+  pieBox.mouseOut(function () { pieOver = false; });
+
   placePanel();
   updatePanel();
   panel.addClass('ready'); // nel css parte nascosto (display: none): con la classe 'ready' si mostra
@@ -920,163 +934,130 @@ function setupPanel() {
   new p5(pieSketch, pieBox.elt);
 }
 
-// bottone "i" del riquadro (collegata al bottone con mouseClicked in setup): apre o chiude il riquadro con le informazioni
-function toggleGdpInfo() {
-  // il riquadro parte subito sotto l'intestazione (titolo e bottone restano visibili)
-  // position() senza numeri restituisce { x, y } dell'elemento dentro il riquadro (al posto di offsetTop), height è la sua altezza
-  // si riseleziona: width e height di p5 sono la misura del momento della select(), e in setup il riquadro era ancora nascosto
-  panelHead = select('#gdpHead');
-  panelInfo.style('top', (panelHead.position().y + panelHead.height) + 'px');
-
-  let isOpen = (panelInfo.hasClass('open') == false);
-  if (isOpen) panelInfo.addClass('open');
-  else panelInfo.removeClass('open');
-
-  // la "i" diventa "x" finché il riquadro è aperto
-  if (isOpen) {
-    panelInfoButton.html('x');
-    panelInfoButton.attribute('aria-label', 'Close'); // attribute(nome, valore) al posto di setAttribute
-  } else {
-    panelInfoButton.html('i');
-    panelInfoButton.attribute('aria-label', 'Info');
-  }
-}
-
-// posiziona il riquadro a destra: va dal fondo dell'header alla linea degli anni, a distanza panelGap da tutte e due
+// tocca header e linea degli anni e arriva fino al bordo della finestra
 function placePanel() {
   // getBoundingClientRect: p5 non ha un equivalente (window.scrollX / scrollY neppure)
-  let headerBottom = select('header').elt.getBoundingClientRect().bottom + window.scrollY;
+  let top = select('header').elt.getBoundingClientRect().bottom + window.scrollY;
   let yearLine = yearBar.elt.getBoundingClientRect().top + window.scrollY;
-
-  let top = headerBottom + panelGap;
-  let panelH = yearLine - panelGap - top;
-
-  // il riquadro e' piu' largo e piu' schiacciato: occupa panelHeightShare dello spazio disponibile (centrato tra header e linea degli anni)
-  // e va da panelLeftShare a panelRightShare della larghezza della finestra
-  let h = max(round(panelH * panelHeightShare), 300); // mai più basso di 300px, anche con la finestra molto bassa
-  let w = round(windowWidth * (panelRightShare - panelLeftShare));
-  top = top + max(0, round((panelH - h) / 2));
+  let left = round(windowWidth * panelLeftShare);
+  let w = windowWidth - left;
+  let h = round(yearLine - top);
 
   panel.style('width', w + 'px');
   panel.style('height', h + 'px');
-  panelHeightNow = h;
-  panelWidthNow = w;
   // position(x, y) al posto di style.left / style.top
-  panel.position(round(windowWidth * panelLeftShare + window.scrollX), round(top));
-  fitLegend();
+  panel.position(left + window.scrollX, round(top));
+
+  // --s = scala di tutte le misure in style.css (1 = come nel modello)
+  panelScale = constrain(min(w / panelBaseW, h / panelBaseH), 0.6, 1.3);
+  panel.elt.style.setProperty('--s', panelScale); // p5 style() non scrive le variabili css
 }
 
-// aspetto del riquadro come nel modello: margini laterali e sotto, torta, didascalia e legenda (frasi su due righe)
-// le misure verticali sono frazioni dell'altezza del riquadro (0.03 = 3%), poi tenute tra un minimo e un massimo in pixel:
-// così con la finestra bassa tutto si stringe insieme, ma il testo non diventa illeggibile
-let pieMarginTop = 0.035;     // spazio sopra la torta
-let pieMarginBottom = 0.035;  // spazio sotto la torta
-let pieWidthShare = 0.75;     // la torta e' larga questa parte della larghezza interna del riquadro (1 = fino ai margini del testo)
-let legendBottomPad = 0.08;   // spazio sotto la legenda (nel css era 24)
-let legendSidePad = 0.1;      // padding laterale del riquadro, frazione della larghezza (minimo 20px, massimo 41px; nel css era 26)
-let legendIndent = 0.03;      // la legenda e' rientrata rispetto al titolo, frazione della larghezza (minimo 6px, massimo 13px)
-let legendFontSize = 0.032;   // grandezza del testo della legenda (minimo 12px, massimo 20px)
-let legendDotSize = 0.034;    // diametro dei pallini (minimo 14px, massimo 22px)
-let legendOneLineChars = 52;  // caratteri della frase piu' lunga: con il testo cosi' piccolo da farcela, la frase sta su una riga sola
-let legendMinFont = 12;       // grandezza minima del testo della legenda
-let legendTextWidth = 30;     // larghezza massima del testo in caratteri: oltre va a capo (di solito su due righe)
-let legendItemGap = 0.014;    // spazio tra una voce e l'altra (minimo 5px, massimo 12px)
-let legendDotGap = 0.022;     // spazio tra pallino e frase (minimo 8px, massimo 14px)
-
-// frazione dell'altezza del riquadro -> pixel, tra un minimo e un massimo
-let panelAboveRoom = 115;  // spazio fisso sopra la torta (padding, titolo, spiegazione, didascalia), stima in px
-let panelWidthNow = 400;  // larghezza del riquadro, la scrive placePanel
-let sidePadNow = 41;      // padding laterale attuale (lo scrive fitLegend, lo legge pieSize)
-let panelHeightNow = 600; // altezza del riquadro, la scrive placePanel (a quel punto il riquadro e' ancora nascosto, clientHeight darebbe 0)
-function panelRel(fraction, minPx, maxPx) {
-  return round(constrain(fraction * panelHeightNow, minPx, maxPx));
-}
-
-function fitLegend() {
-  sidePadNow = round(constrain(legendSidePad * panelWidthNow, 20, 41));
-  let indent = round(constrain(legendIndent * panelWidthNow, 6, 13));
-  panel.style('padding-left', sidePadNow + 'px');
-  panel.style('padding-right', sidePadNow + 'px');
-  panel.style('padding-bottom', panelRel(legendBottomPad, 24, 54) + 'px');
-  pieBox.style('flex', '1 1 0px');   // la scatola della torta prende lo spazio che avanza: didascalia e legenda restano dove sono
-  let pieMT = panelRel(pieMarginTop, 6, 30);
-  let pieMB = panelRel(pieMarginBottom, 6, 30);
-  pieBox.style('margin', pieMT + 'px 0 ' + pieMB + 'px');
-
-  // didascalia: testo normale, in grassetto solo il numero
-  panelCaption.style('font-weight', '400');
-
-  // legenda: rientro, distanza tra le voci, pallino e frasi su due righe con interlinea stretta
-  let dot = panelRel(legendDotSize, 14, 22);
-  let dotGap = panelRel(legendDotGap, 8, 14);
-
-  // grandezza del testo: il testo e' lo stesso di sempre, e va a capo da solo nello spazio che c'e'
-  // - "twoLineFont" = la grandezza piu' grande con cui la frase sta su due righe (un carattere del font mono e' largo circa 0.6 volte la sua altezza)
-  // - "oneLineFont" = la grandezza con cui la frase sta su una riga sola
-  // quando la torta verrebbe schiacciata, il testo si rimpicciolisce da twoLineFont verso oneLineFont:
-  // piu' piccolo e', meno righe gli servono, e alla fine ne basta una. Cosi' la legenda si abbassa e la torta resta grande
-  let textRoom = panelWidthNow - 2 * sidePadNow - indent - dot - dotGap - 4; // 4 = i bordi del riquadro
-  let itemGap = panelRel(legendItemGap, 5, 12);
-  let twoLineFont = constrain(min(legendFontSize * panelHeightNow, textRoom / (legendTextWidth * 0.6)), legendMinFont, 20);
-  let oneLineFont = max(textRoom / (legendOneLineChars * 0.6), legendMinFont);
-
-  let legendH = 4 * (2 * twoLineFont * 1.05) + 3 * itemGap; // altezza della legenda con il testo su due righe
-  let pieRoom = panelHeightNow - panelAboveRoom - pieMT - pieMB - legendH - panelRel(legendBottomPad, 24, 54);
-  let pieWanted = (panelWidthNow - 2 * sidePadNow) * pieWidthShare;
-  let squeeze = constrain((pieWanted - pieRoom) / (pieWanted * 0.5), 0, 1); // 0 = la torta ha tutto lo spazio, 1 = e' schiacciata del tutto
-  let fontSize = round(lerp(twoLineFont, min(oneLineFont, twoLineFont), squeeze) * 10) / 10;
-
-  select('.gdp-legend').style('margin-left', indent + 'px');
-  select('.gdp-legend').style('gap', itemGap + 'px');
-  for (let i = 0; i < legendDots.length; i++) {
-    legendDots[i].style('flex', '0 0 ' + dot + 'px');
-    legendDots[i].style('width', dot + 'px');
-    legendDots[i].style('height', dot + 'px');
-  }
-  for (let i = 0; i < legendTexts.length; i++) {
-    legendTexts[i].style('font-size', fontSize + 'px');
-    legendTexts[i].style('line-height', '1.05');
-    legendTexts[i].style('max-width', 'none'); // va a capo solo quando finisce lo spazio, non a un numero fisso di caratteri
-    legendTexts[i].style('white-space', 'normal');
-  }
-  selectAll('.gdp-legend-item').forEach(function (item) { item.style('gap', dotGap + 'px'); });
-}
+let panelScale = 1;
 
 // scrive didascalia e legenda per l'anno scelto
 function updatePanel() {
   let r = rows[years[yearIndex]];
 
   // "2018 total income = 20.656.515 million USD" (reddito medio * popolazione)
+  // il numero e' quello animato (shownTotal, in milioni di dollari)
   let totalText = 'n/a';
   let total = totalIncome();
   if (total > 0) {
-    totalText = '<b>' + formatFull(total / 1000000) + ' million</b> USD';
+    totalText = '<b>' + formatFull(shownTotal) + ' million</b> USD';
   }
-  panelCaption.html(years[yearIndex] + ' total income = ' + totalText);
+  let caption = years[yearIndex] + ' total income = ' + totalText;
+  if (caption != lastTotalText) { // .html() solo se il testo e' cambiato
+    panelTotal.html(caption);
+    lastTotalText = caption;
+  }
 
   // "The top 1% earned 15,3% of the country's total income."
   let shares = pieShares();
   for (let i = 0; i < legendGroups.length; i++) {
+    let sentence;
     if (shares == null) {
-      legendTexts[i].html('The ' + legendGroups[i].name + ': no data for this year.');
+      sentence = 'The ' + legendGroups[i].name + ': no data for this year.';
     } else {
-      let share = shares[legendGroups[i].shareIndex];
+      let share = shownShares[legendGroups[i].shareIndex]; // quota animata
       // nf(numero, cifre prima della virgola, cifre dopo): 15.3 resta "15.3", poi il punto diventa virgola
       let percent = nf(share * 100, 0, 1).replace('.', ',');
-      legendTexts[i].html('The ' + legendGroups[i].name + ' earned ' + percent + '% of the country\u2019s total income.');
+      sentence = 'The ' + legendGroups[i].name + ' earned <b>' + percent + '%</b>.';
+    }
+    if (sentence != lastLegendTexts[i]) {
+      legendTexts[i].html(sentence);
+      lastLegendTexts[i] = sentence;
     }
   }
 }
 
-// lato del canvas della torta: larghezza interna del riquadro, ma mai più alto dello spazio
-// che resta tra didascalia e legenda (la scatola pieBox lo prende da sola, vedi .gdp-pie in style.css), tra 90 e 420 pixel
-function pieSize() {
-  let wanted = (panel.elt.clientWidth - 2 * sidePadNow) * pieWidthShare; // larghezza interna = stessi margini laterali del testo
-  let room = pieBox.elt.clientHeight; // clientHeight: p5 non ha un equivalente
-  return round(constrain(min(wanted, room), 90, 460));
+// come animateValues, ma per il riquadro: quote della torta e reddito totale si avvicinano ai valori veri (16% della strada a ogni fotogramma)
+function animatePanel() {
+  let shares = pieShares();
+  for (let i = 0; i < shownShares.length; i++) {
+    let target = (shares == null) ? 0 : shares[i];
+    shownShares[i] = lerp(shownShares[i], target, 0.16);
+    if (abs(shownShares[i] - target) < 0.00001) shownShares[i] = target; // arrivata: si ferma esattamente sul valore vero (cosi' legenda e tooltip arrotondano uguale)
+  }
+  let total = totalIncome();
+  let totalTarget = total > 0 ? total / 1000000 : 0;
+  shownTotal = lerp(shownTotal, totalTarget, 0.16);
+  if (abs(shownTotal - totalTarget) < 0.01) shownTotal = totalTarget;
+  updatePanel();
 }
 
-// lo sketch della torta
+// fetta sotto il mouse (indice nell'ordine di pieShares), -1 se il mouse non e' su nessuna fetta
+function pieSliceAt(mx, my, cx, cy, radius) {
+  let dx = mx - cx;
+  let dy = my - cy;
+  if (dx * dx + dy * dy > radius * radius) return -1; // fuori dal cerchio
+  let a = (atan2(dy, dx) + HALF_PI + TWO_PI) % TWO_PI; // angolo da ore 12, in senso orario (come la torta)
+  let start = 0;
+  for (let i = 0; i < shownShares.length; i++) {
+    let sweep = shownShares[i] * TWO_PI;
+    if (sweep > 0.002 && a >= start && a < start + sweep) return i;
+    start += sweep;
+  }
+  return -1;
+}
+
+// scrive e posiziona il tooltip (stessa struttura di quello del grafico: nome, riga con il valore in grassetto, blocco scuro in fondo)
+function showPieTip(slice, x, y) {
+  let shares = pieShares();
+  if (shares == null) { pieTip.removeClass('visible'); return; }
+
+  let g = 0; // il gruppo della legenda che usa questa fetta
+  for (let k = 0; k < legendGroups.length; k++) {
+    if (legendGroups[k].shareIndex == slice) g = k;
+  }
+  let percent = nf(shares[slice] * 100, 0, 1).replace('.', ',');
+  let million = formatFull(shares[slice] * totalIncome() / 1000000);
+
+  let content = '<div class="tt-name">' + legendGroups[g].name.toUpperCase() + '</div>' +
+    '<div class="tt-row">Income share<b>' + percent + '%</b></div>' +
+    '<div class="tt-gap">= ' + million + ' million USD</div>';
+  if (content != lastTipKey) { pieTip.html(content); lastTipKey = content; }
+
+  // vicino al mouse; se uscirebbe dalla finestra passa dall'altra parte
+  let w = pieTip.elt.offsetWidth;
+  let h = pieTip.elt.offsetHeight;
+  let left = x + 18;
+  let top = y + 18;
+  if (left + w > windowWidth - 8) left = x - 18 - w;
+  if (top + h > windowHeight - 8) top = y - 18 - h;
+  pieTip.style('left', max(8, left) + 'px');
+  pieTip.style('top', max(8, top) + 'px');
+  pieTip.addClass('visible');
+}
+
+// dimensioni torta
+function pieSize() {
+  let wanted = 298 * panelScale + 9; // larghezza interna = stessi margini laterali del testo
+  let room = pieBox.elt.clientHeight; // clientHeight: p5 non ha un equivalente
+  return round(constrain(min(wanted, room), 90, 400));
+}
+
+// sketch della torta
 // "p" è l'oggetto p5 di questo sketch: ogni funzione di p5 si scrive con "p." davanti
 function pieSketch(p) {
   p.setup = function () {
@@ -1089,26 +1070,40 @@ function pieSketch(p) {
     // se il riquadro cambia larghezza, la torta si adatta
     if (pieSize() != p.width) p.resizeCanvas(pieSize(), pieSize());
 
-    let shares = pieShares();
-    if (shares == null) return; // niente dati: niente torta
-
-    let diameter = p.width - 4;
-    let angle = -p.HALF_PI; // si parte da ore 12
-
-    p.stroke('#272318');
-    p.strokeWeight(2);
+    // la torta usa le quote animate (shownShares): cresce e scivola come le barre
+    // niente dati: niente torta
+    let diameter = p.width - 4 - pieShadow;
+    let cx = (p.width - pieShadow) / 2; // centro un po' spostato in alto a sinistra: a destra e sotto resta posto per l'ombra
+    let cy = (p.height - pieShadow) / 2;
 
     // colore di ogni spicchio, nello stesso ordine di pieShares:
     // bottom 50% = colore 3, middle 40% = 2, top 9% = 1, top 1% = 0
     let colorOf = [3, 2, 1, 0];
 
-    for (let i = 0; i < shares.length; i++) {
-      let sweep = shares[i] * p.TWO_PI; // l'angolo dello spicchio: la sua quota di giro intero
-      if (sweep > 0.002) { // salta gli spicchi nulli
-        p.fill(pieColor(colorOf[i]));
-        p.arc(p.width / 2, p.height / 2, diameter, diameter, angle, angle + sweep, p.PIE);
+    // prima l'ombra (le stesse fette, scure e spostate), poi le fette
+    for (let pass = 0; pass < 2; pass++) {
+      let angle = -p.HALF_PI; // si parte da ore 12
+      p.stroke('#272318');
+      p.strokeWeight(2);
+      for (let i = 0; i < shownShares.length; i++) {
+        let sweep = shownShares[i] * p.TWO_PI; // l'angolo dello spicchio: la sua quota di giro intero
+        if (sweep > 0.002) { // salta gli spicchi nulli
+          if (pass == 0) {
+            p.fill('#272318');
+            p.arc(cx + pieShadow, cy + pieShadow, diameter, diameter, angle, angle + sweep, p.PIE);
+          } else {
+            p.fill(pieColor(colorOf[i]));
+            p.arc(cx, cy, diameter, diameter, angle, angle + sweep, p.PIE);
+          }
+        }
+        angle += sweep; // il prossimo spicchio parte dove finisce questo
       }
-      angle += sweep; // il prossimo spicchio parte dove finisce questo
     }
+
+    // tooltip: compare solo con il mouse su una fetta (e non quando il riquadro delle informazioni copre la torta)
+    let slice = -1;
+    if (pieOver) slice = pieSliceAt(p.mouseX, p.mouseY, cx, cy, diameter / 2);
+    if (slice >= 0) showPieTip(slice, p.winMouseX, p.winMouseY);
+    else pieTip.removeClass('visible');
   };
 }
